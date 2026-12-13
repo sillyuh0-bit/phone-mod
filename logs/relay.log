@@ -1,0 +1,12 @@
+[relay] loaded 0 players and 0 contact pairs from /tmp/relay/./relay-data/data.json
+[relay] call audio/video on UDP port 25590
+[relay] listening on port 25590 (online-mode=false)
+[relay] Notch connected
+[relay] jeb_ connected
+[relay] Notch: call media over UDP
+[relay] Player0 connected
+[relay] Player0: call media over UDP
+[relay] Player0 disconnected
+[relay] Player394 connected
+[relay] Player394: call media over UDP
+[relay] Player394 disconnected

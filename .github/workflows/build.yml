@@ -52,6 +52,7 @@ jobs:
           nohup java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar > relay.log 2>&1 &
           sleep 2
           nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > bob.log 2>&1 &
+          BOT_NAME=jeb_ BOT_UUID=853c80ef-3c37-49fd-aa49-938b674adae6 nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > jeb.log 2>&1 &
 
       - name: In-game test (real client, screenshots)
         id: gametest
@@ -115,7 +116,7 @@ jobs:
           cp probe-out.txt build-out.txt gametest-out.txt worldtest-out.txt /tmp/out/logs/ 2>/dev/null || true
           cp /tmp/world-client.log /tmp/out/logs/world-client.log 2>/dev/null || cp phone/run/logs/latest.log /tmp/out/logs/world-client.log 2>/dev/null || true
           find . -path '*clientGameTest*' -name 'crash-*.txt' -exec cp {} /tmp/out/logs/ \; 2>/dev/null || true
-          cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/out/logs/ 2>/dev/null || true
+          cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/relay/jeb.log /tmp/out/logs/ 2>/dev/null || true
           echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} worldtest=${{ steps.worldtest.outcome }} sodium=${{ steps.sodiumtest.outcome }}" > /tmp/out/RESULT.txt
           cd /tmp/out
           git init -q -b ci-output

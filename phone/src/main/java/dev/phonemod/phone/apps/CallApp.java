@@ -20,7 +20,7 @@ public final class CallApp extends BaseApp {
     // the status bar shows, except over their FaceTime picture
     @Override public boolean fullscreen() {
         CallManager cm = CallManager.get();
-        return cm.state() == CallManager.State.ACTIVE && cm.peerCam();
+        return cm.state() == CallManager.State.ACTIVE && (cm.peerCam() || cm.group());
     }
     @Override public boolean lightStatusBar() { return true; }
 
@@ -30,9 +30,16 @@ public final class CallApp extends BaseApp {
         if (cm.peer() == null) { g.fill(0, 0, G.W, G.H, 0xFF101012); return; }
         UUID peer = UUID.fromString(cm.peer());
 
-        DynImage remote = cm.state() == CallManager.State.ACTIVE && cm.peerCam() ? cm.remoteVideo() : null;
-        if (remote != null) {
-            g.cover(remote.id, 0, 0, G.W, G.H, remote.width(), remote.height());
+        boolean grid = cm.state() == CallManager.State.ACTIVE && cm.group();
+        DynImage remote = !grid && cm.state() == CallManager.State.ACTIVE && cm.peerCam() ? cm.remoteVideo() : null;
+        if (grid) {
+            drawGrid(g, cm);
+        } else if (remote != null) {
+            if (cm.peerScreen()) {
+                // their phone's screen: shown whole on black
+                g.fill(0, 0, G.W, G.H, 0xFF000000);
+                fit(g, remote, 0, 0, G.W, G.H);
+            } else g.cover(remote.id, 0, 0, G.W, G.H, remote.width(), remote.height());
             g.fill(0, 0, G.W, 60, 0x55000000);
         } else {
             // dark, like the iPhone's call screen over a blurred lock screen
@@ -52,14 +59,19 @@ public final class CallApp extends BaseApp {
             g.faceSquare(peer, cm.peerName(), G.W / 2 - sz / 2, 96 + (76 - sz) / 2, sz);
         }
 
-        g.center(g.ellipsize(cm.peerName(), G.W - 40, 1.25f), G.W / 2f, 34, 0xFFFFFFFF, 1.25f);
-        g.center(statusText(cm), G.W / 2f, 52, 0xDDFFFFFF, 0.7f);
+        if (!grid) g.center(g.ellipsize(cm.title(), G.W - 40, 1.25f), G.W / 2f, 34, 0xFFFFFFFF, 1.25f);
+        else g.center(g.ellipsize(cm.title(), G.W - 40, 0.8f), G.W / 2f, 26, 0xFFFFFFFF, 0.8f);
+        g.center(statusText(cm), G.W / 2f, grid ? 38 : 52, 0xDDFFFFFF, 0.7f);
         if (cm.peerMuted() && cm.state() == CallManager.State.ACTIVE) g.center("muted", G.W / 2f, 50, 0xFFFF9F0A, 0.6f);
         String mic = cm.micProblem();
         if (mic != null && cm.state() == CallManager.State.ACTIVE) g.center(mic, G.W / 2f, 58, 0xFFFF6B6B, 0.6f);
 
         DynImage self = cm.state() == CallManager.State.ACTIVE || cm.state() == CallManager.State.OUTGOING ? cm.selfVideo() : null;
-        if (self != null) {
+        if (cm.sharing()) {
+            g.round(G.W - 58, 22, 50, 20, 6, 0xCCFF3B30);
+            g.center("Sharing", G.W - 33, 25, 0xFFFFFFFF, 0.5f);
+            g.center("screen", G.W - 33, 33, 0xFFFFFFFF, 0.45f);
+        } else if (self != null) {
             g.round(G.W - 50, 22, 42, 74, 6, 0xFF000000);
             g.cover(self.id, G.W - 49, 23, 40, 72, self.width(), self.height());
         }
@@ -72,6 +84,18 @@ public final class CallApp extends BaseApp {
         if (cm.state() == CallManager.State.ENDED) {
             return;
         }
+
+        // share your phone's screen, and add people (Group FaceTime)
+        if (cm.state() == CallManager.State.ACTIVE) {
+            int py = G.H - 152;
+            boolean sh = cm.sharing();
+            g.round(12, py, 76, 18, 9, sh ? 0xFFFFFFFF : 0x4DFFFFFF);
+            g.center(sh ? "Stop Sharing" : "Share Screen", 50, py + 5, sh ? 0xFF1C1C1E : 0xFFFFFFFF, 0.5f);
+            hit(12, py, 76, 18, cm::toggleShare);
+            g.round(G.W - 88, py, 76, 18, 9, adding ? 0xFFFFFFFF : 0x4DFFFFFF);
+            g.center("+ Add People", G.W - 50, py + 5, adding ? 0xFF1C1C1E : 0xFFFFFFFF, 0.5f);
+            hit(G.W - 88, py, 76, 18, () -> adding = !adding);
+        } else adding = false;
 
         int y = G.H - 118;
         int[] xs = {22, 56, 90, 124, 158};
@@ -111,6 +135,77 @@ public final class CallApp extends BaseApp {
         g.circle(vx, vy, 10, volumeOpen ? 0xFFFFFFFF : 0x55FFFFFF);
         g.image(Ids.of("textures/ui/speaker.png"), vx - 6, vy - 6, 12, 12, 64, 64, volumeOpen ? 0xFF000000 : 0xFFFFFFFF);
         hit(vx - 12, vy - 12, 24, 24, () -> { volumeOpen = !volumeOpen; volumeAt = System.currentTimeMillis(); });
+        if (adding) drawAdd(g, cm);
+    }
+
+    private boolean adding;
+
+    /** pick contacts to ring into the call */
+    private void drawAdd(G g, CallManager cm) {
+        hits.clear();
+        g.fill(0, 0, G.W, G.H, 0xAA000000);
+        hit(0, 0, G.W, G.H, () -> adding = false);
+        java.util.Set<String> inCall = new java.util.HashSet<>();
+        for (CallManager.Peer p : cm.peers()) inCall.add(p.uuid);
+        java.util.List<dev.phonemod.phone.data.PhoneData.Person> list = new java.util.ArrayList<>();
+        for (var c : dev.phonemod.phone.data.PhoneData.get().contacts.values()) if (!inCall.contains(c.uuid)) list.add(c);
+        int h = Math.min(G.H - 80, 40 + Math.max(1, list.size()) * 26);
+        int y0 = G.H - h - 10;
+        g.round(8, y0, G.W - 16, h, 14, 0xF02C2C2E);
+        hit(8, y0, G.W - 16, h, () -> {});
+        g.center("Add to call", G.W / 2f, y0 + 9, 0xFFFFFFFF, 0.7f);
+        int y = y0 + 26;
+        if (list.isEmpty()) g.center("Everyone in your contacts is here.", G.W / 2f, y + 6, 0xAAFFFFFF, 0.5f);
+        for (var c : list) {
+            if (y > y0 + h - 24) break;
+            g.face(c.id(), c.name, 16, y + 2, 18);
+            g.text(g.ellipsize(c.name, G.W - 100, 0.65f), 40, y + 7, 0xFFFFFFFF, 0.65f);
+            g.round(G.W - 56, y + 3, 40, 15, 7, Theme.GREEN);
+            g.center("Ring", G.W - 36, y + 7, 0xFFFFFFFF, 0.5f);
+            final var fc = c;
+            hit(8, y, G.W - 16, 24, () -> { cm.addPerson(fc.uuid, fc.name); adding = false; });
+            y += 26;
+        }
+    }
+
+    /** Group FaceTime: everyone in tiles (video, or their face), ringing people dimmed */
+    private void drawGrid(G g, CallManager cm) {
+        g.fill(0, 0, G.W, G.H, 0xFF101012);
+        java.util.List<CallManager.Peer> ps = cm.peers();
+        int n = ps.size();
+        int top = 48, bottom = G.H - 160, gap = 4;
+        int cols = n <= 2 ? 1 : 2, rows = (n + cols - 1) / cols;
+        int tw = (G.W - 12 - gap * (cols - 1)) / cols, th = (bottom - top - gap * (rows - 1)) / rows;
+        for (int i = 0; i < n; i++) {
+            CallManager.Peer p = ps.get(i);
+            int x = 6 + (i % cols) * (tw + gap), y = top + (i / cols) * (th + gap);
+            // the last one alone on its row sits in the middle
+            if (cols == 2 && i == n - 1 && n % 2 == 1) x = (G.W - tw) / 2;
+            g.round(x, y, tw, th, 10, 0xFF2A2E37);
+            DynImage v = p.video();
+            if (v != null) {
+                g.clip(x, y, tw, th);
+                if (p.screen) fit(g, v, x, y, tw, th); else g.cover(v.id, x, y, tw, th, v.width(), v.height());
+                g.unclip();
+            } else {
+                int fs = Math.min(40, Math.min(tw, th) - 30);
+                try { g.faceSquare(UUID.fromString(p.uuid), p.name, x + tw / 2 - fs / 2, y + th / 2 - fs / 2 - 6, fs); } catch (Exception ignored) {}
+            }
+            g.fill(x, y + th - 13, tw, 13, 0x66000000);
+            g.text(g.ellipsize(p.name, tw - 30, 0.5f), x + 5, y + th - 10, 0xFFFFFFFF, 0.5f);
+            if (p.muted) g.right("muted", x + tw - 5, y + th - 10, 0xFFFF9F0A, 0.45f);
+            if (p.ringing) {
+                g.fill(x, y, tw, th, 0x88000000);
+                g.center("Ringing...", x + tw / 2f, y + th / 2f - 3, 0xDDFFFFFF, 0.55f);
+            }
+        }
+    }
+
+    /** the whole picture inside the box (black bars), for shared screens */
+    private static void fit(G g, DynImage img, int x, int y, int w, int h) {
+        float k = Math.min(w / (float) img.width(), h / (float) img.height());
+        float iw = img.width() * k, ih = img.height() * k;
+        g.image(img.id, x + (w - iw) / 2f, y + (h - ih) / 2f, iw, ih, img.width(), img.height());
     }
 
     private static final float MIN_V = 0.2f, MAX_V = 3f;

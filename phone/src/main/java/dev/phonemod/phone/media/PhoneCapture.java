@@ -22,6 +22,9 @@ public final class PhoneCapture {
     private static long recStart, lastRec;
     private static final int REC_FPS = 20, REC_MAX_H = 960;
     private static Path lastShot;
+    /** screen sharing in a call: gets the phone's screen ~12 times a second (any thread) */
+    public static volatile java.util.function.Consumer<Images.Pixels> shareSink;
+    private static long lastShare;
     private static DynImage thumb;
 
     private PhoneCapture() {}
@@ -67,12 +70,15 @@ public final class PhoneCapture {
         long now = System.currentTimeMillis();
         boolean shot = shotDue > 0 && now >= shotDue;
         boolean frame = recording && now - lastRec >= 1000 / REC_FPS;
+        var sink = shareSink;
+        boolean share = sink != null && now - lastShare >= 80;
         if (recording && Video.recordedMs() >= Video.MAX_MS) { stopRecording(); return; }
-        if ((!shot && !frame) || busy) return;
+        if ((!shot && !frame && !share) || busy) return;
+        if (share) lastShare = now;
         if (shot) { shotDue = 0; flashAt = now; Sounds.play(Sounds.SHUTTER); }
         if (frame) lastRec = now;
         busy = true;
-        final boolean wantShot = shot, wantFrame = frame;
+        final boolean wantShot = shot, wantFrame = frame, wantShare = share;
         try {
             Screenshot.takeScreenshot(target, image -> Images.WORKER.submit(() -> {
                 try {
@@ -88,6 +94,7 @@ public final class PhoneCapture {
                         });
                     }
                     if (wantFrame && recording) Video.frame(toPixels(image, REC_MAX_H));
+                    if (wantShare && sink != null) sink.accept(toPixels(image, 720));
                 } catch (Throwable t) {
                     System.err.println("[phone] screen capture failed: " + t);
                 } finally {

@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.17.0";
+    public static final String VERSION = "1.18.0";
 
     public static final int PROTOCOL = 1;
 
@@ -44,8 +44,19 @@ public final class RelayServer {
         final String id, caller, callee;
         volatile boolean answered;
         final long created = System.currentTimeMillis();
-        Call(String id, String caller, String callee) { this.id = id; this.caller = caller; this.callee = callee; }
+        /** everyone talking in it; people being rung (with when) */
+        final java.util.Set<String> joined = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        final java.util.Map<String, Long> invited = new java.util.concurrent.ConcurrentHashMap<>();
+        volatile boolean video;
+        Call(String id, String caller, String callee) {
+            this.id = id; this.caller = caller; this.callee = callee;
+            joined.add(caller);
+            invited.put(callee, System.currentTimeMillis());
+        }
         String other(String uuid) { return uuid.equals(caller) ? callee : caller; }
+        boolean has(String uuid) { return joined.contains(uuid) || invited.containsKey(uuid); }
+        /** more than two people have been in it: people can come and go without ending it */
+        volatile boolean group;
     }
 
     private final Path base;
@@ -148,7 +159,9 @@ public final class RelayServer {
             try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
             long now = System.currentTimeMillis();
             for (Call c : calls.values()) {
-                if (!c.answered && now - c.created > 45_000) endCall(c, "missed", null);
+                if (!c.answered && now - c.created > 45_000) { endCall(c, "missed", null); continue; }
+                // someone added to a group call who never picked up
+                for (var e : c.invited.entrySet()) if (c.answered && now - e.getValue() > 45_000) leaveCall(c, e.getKey(), "missed");
             }
         }
     }
@@ -233,7 +246,7 @@ public final class RelayServer {
     }
 
     Call activeCallOf(String uuid) {
-        for (Call c : calls.values()) if (c.caller.equals(uuid) || c.callee.equals(uuid)) return c;
+        for (Call c : calls.values()) if (c.has(uuid)) return c;
         return null;
     }
 
@@ -243,8 +256,37 @@ public final class RelayServer {
         o.addProperty("t", "hangup");
         o.addProperty("callId", c.id);
         o.addProperty("reason", reason);
-        if (!c.caller.equals(by)) send(c.caller, o, null);
-        if (!c.callee.equals(by)) send(c.callee, o, null);
+        java.util.Set<String> all = new java.util.HashSet<>(c.joined);
+        all.addAll(c.invited.keySet());
+        all.add(c.caller);
+        all.add(c.callee);
+        for (String u : all) if (!u.equals(by)) send(u, o, null);
+    }
+
+    /**
+     * Someone leaves a call (hangs up, declines, drops, or never answers). Two-person calls simply end;
+     * a group call goes on while two people are still in it.
+     */
+    void leaveCall(Call c, String uuid, String reason) {
+        boolean wasIn = c.joined.remove(uuid);
+        boolean wasRung = c.invited.remove(uuid) != null;
+        if (!wasIn && !wasRung) return;
+        if (!c.group) { endCall(c, reason, uuid); return; }
+        JsonObject left = new JsonObject();
+        left.addProperty("t", "left");
+        left.addProperty("callId", c.id);
+        left.addProperty("uuid", uuid);
+        left.addProperty("reason", reason);
+        for (String u : c.joined) send(u, left, null);
+        if (!wasIn) {
+            // they never picked up: their phone stops ringing
+            JsonObject h = new JsonObject();
+            h.addProperty("t", "hangup");
+            h.addProperty("callId", c.id);
+            h.addProperty("reason", reason);
+            send(uuid, h, null);
+        }
+        if (c.joined.size() <= 1 && c.invited.isEmpty()) endCall(c, "ended", null);
     }
 
     static void closeQuietly(Socket s) {

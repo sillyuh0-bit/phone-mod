@@ -122,7 +122,7 @@ public final class Net {
                 d.save();
             }
             case "error" -> Phone.get().notify("Phone", f.str("text"), null, "settings", null);
-            case "ring", "ringing", "answered", "call_fail", "hangup" -> CallManager.get().handle(f);
+            case "ring", "ringing", "answered", "call_fail", "hangup", "joined", "left", "adding" -> CallManager.get().handle(f);
             case "cstate" -> CallManager.get().handle(f);
             case "typing" -> {
                 PhoneData.Thread t = d.threads.get(f.str("from"));

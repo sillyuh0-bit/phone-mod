@@ -33,6 +33,7 @@ public final class AutoTest {
     private static int index = -1, waited, tickCount;
     private static boolean started;
     private static final String BOB = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+    private static final String JEB = "853c80ef-3c37-49fd-aa49-938b674adae6";
 
     private AutoTest() {}
 
@@ -418,6 +419,16 @@ public final class AutoTest {
             MessagesApp.INSTANCE.testGroupInfo(gid); }, null, 30, 0);
         step("157_group_info", mc -> {}, null, 5, 0);
         step(null, mc -> Phone.get().goHome(), null, 5, 0);
+        // ---- Group FaceTime (Bob, then jeb_ rung in) and screen sharing ----
+        step(null, mc -> Net.addContact("jeb_"), mc -> PhoneData.get().contacts.containsKey(JEB), 40, 400);
+        step(null, mc -> dev.phonemod.phone.call.CallManager.get().call(BOB, "Notch", true), mc -> dev.phonemod.phone.call.CallManager.get().inCall(), 20, 300);
+        step(null, mc -> dev.phonemod.phone.call.CallManager.get().addPerson(JEB, "jeb_"), null, 100, 0);
+        step("158_group_facetime", mc -> { var cm = dev.phonemod.phone.call.CallManager.get();
+            StringBuilder b = new StringBuilder(); for (var p : cm.peers()) b.append(p.name).append(p.joined ? "+" : "?").append(p.video() != null ? "v " : " ");
+            log("group call: " + cm.state() + " peers=" + b); }, null, 10, 0);
+        step(null, mc -> dev.phonemod.phone.call.CallManager.get().toggleShare(), null, 40, 0);
+        step("159_screen_share", mc -> log("sharing: " + dev.phonemod.phone.call.CallManager.get().sharing()), null, 10, 0);
+        step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 60, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);

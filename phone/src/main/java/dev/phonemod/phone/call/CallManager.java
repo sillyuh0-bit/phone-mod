@@ -14,7 +14,11 @@ import net.minecraft.sounds.SoundEvents;
 
 import java.util.UUID;
 
-/** One phone/FaceTime call at a time. Game thread unless noted. */
+/**
+ * One phone/FaceTime call at a time, with one or more people (Group FaceTime: anyone in the call can
+ * ring more of their contacts in). Your camera, or your phone's screen, is sent to everyone.
+ * Game thread unless noted.
+ */
 public final class CallManager {
     public enum State { IDLE, OUTGOING, INCOMING, ACTIVE, ENDED }
 
@@ -37,8 +41,39 @@ public final class CallManager {
     private String endText;
 
     // controls
-    private boolean muted, speaker, camOn, front;
+    private boolean muted, speaker, camOn, front, sharing;
     private boolean peerCam, peerMuted;
+
+    /** someone else in the call: their picture, and what they have on */
+    public static final class Peer {
+        public final String uuid;
+        public String name;
+        public boolean cam, muted, share, joined, ringing;
+        /** their newest frame is of their phone's screen (shown whole, not cropped) */
+        public volatile boolean screen;
+        volatile Images.Pixels pending;
+        volatile long lastFrame;
+        final java.util.concurrent.atomic.AtomicReference<byte[]> jpg = new java.util.concurrent.atomic.AtomicReference<>();
+        private final DynImage tex;
+
+        Peer(String uuid, String name) {
+            this.uuid = uuid;
+            this.name = name == null ? "?" : name;
+            this.tex = new DynImage("call_peer_" + uuid.substring(0, Math.min(8, uuid.length())), true);
+        }
+
+        /** their video (uploading a new frame first), or null when it's off (render thread) */
+        public DynImage video() {
+            Images.Pixels p = pending;
+            if (p != null) { pending = null; tex.set(p.argb(), p.w(), p.h()); }
+            boolean on = (cam || share) && System.currentTimeMillis() - lastFrame < 3000;
+            return on && tex.ready() ? tex : null;
+        }
+
+        void release() { tex.release(); }
+    }
+
+    private final java.util.LinkedHashMap<String, Peer> peers = new java.util.LinkedHashMap<>();
 
     // media
     private ViewCapture.Feed feed;
@@ -66,7 +101,29 @@ public final class CallManager {
     public boolean speaker() { return speaker; }
     public boolean camOn() { return camOn; }
     public boolean front() { return front; }
-    public boolean peerCam() { return peerCam && System.currentTimeMillis() - lastRemoteFrame < 3000; }
+    public boolean peerCam() {
+        Peer p = peers.get(peer);
+        if (p != null) return (p.cam || p.share) && System.currentTimeMillis() - p.lastFrame < 3000;
+        return peerCam && System.currentTimeMillis() - lastRemoteFrame < 3000;
+    }
+
+    /** everyone else in the call (joined, or still being rung), in the order they came in */
+    public java.util.List<Peer> peers() { return new java.util.ArrayList<>(peers.values()); }
+
+    /** more than one other person */
+    public boolean group() { return peers.size() > 1; }
+
+    public boolean sharing() { return sharing; }
+
+    /** the first person's frame is their screen */
+    public boolean peerScreen() { Peer p = peers.get(peer); return p != null && p.screen; }
+
+    /** for the island and lists: "Steve" or "Steve & 2 others" */
+    public String title() {
+        int others = 0;
+        for (Peer p : peers.values()) if (!p.uuid.equals(peer)) others++;
+        return others == 0 ? peerName : peerName + " & " + others + (others == 1 ? " other" : " others");
+    }
     public boolean peerMuted() { return peerMuted; }
     public String endText() { return endText; }
     public String micProblem() { return audio == null ? null : audio.micProblem(); }
@@ -79,6 +136,8 @@ public final class CallManager {
 
     /** remote video texture, uploading any new frame first (render thread) */
     public DynImage remoteVideo() {
+        Peer pr = peers.get(peer);
+        if (pr != null) return pr.video();
         Images.Pixels p = pendingRemote;
         if (p != null) { pendingRemote = null; remote.set(p.argb(), p.w(), p.h()); }
         return remote.ready() ? remote : null;
@@ -98,6 +157,7 @@ public final class CallManager {
         callId = UUID.randomUUID().toString();
         peer = uuid;
         peerName = name;
+        peers.put(uuid, new Peer(uuid, name));
         video = withVideo;
         incoming = false;
         camOn = withVideo;
@@ -170,6 +230,29 @@ public final class CallManager {
         applyCameraView();
     }
 
+    /** sends your phone's screen instead of your camera (and back) */
+    public void toggleShare() {
+        if (state != State.ACTIVE) return;
+        sharing = !sharing;
+        if (sharing) {
+            final String id = callId;
+            dev.phonemod.phone.media.PhoneCapture.shareSink = px -> sendVideo(id, px, true);
+        } else dev.phonemod.phone.media.PhoneCapture.shareSink = null;
+        sendState();
+    }
+
+    /** Group FaceTime: rings one of your contacts into this call */
+    public void addPerson(String uuid, String name) {
+        if (state != State.ACTIVE || uuid == null || peers.containsKey(uuid)) return;
+        Peer p = new Peer(uuid, name);
+        p.ringing = true;
+        peers.put(uuid, p);
+        JsonObject o = RelayClient.msg("call_add");
+        o.addProperty("callId", callId);
+        o.addProperty("to", uuid);
+        RelayClient.get().send(o, null);
+    }
+
     // ---------- relay events ----------
 
     public void handle(Frames.Frame f) {
@@ -181,6 +264,11 @@ public final class CallManager {
                 callId = id;
                 peer = f.str("from");
                 peerName = f.str("fromName");
+                peers.put(peer, new Peer(peer, peerName));
+                if (f.bool("group") && f.json().has("names")) {
+                    int n = f.json().getAsJsonArray("names").size();
+                    if (n > 1) peerName = peerName + " & " + (n - 1) + (n - 1 == 1 ? " other" : " others");
+                }
                 video = f.bool("video");
                 incoming = true;
                 setState(State.INCOMING);
@@ -190,13 +278,71 @@ public final class CallManager {
             case "ringing" -> {}
             case "answered" -> {
                 if (!id.equals(callId)) return;
+                if (f.json().has("members")) {
+                    // I picked up: everyone already in the call
+                    peers.clear();
+                    for (var e : f.json().getAsJsonArray("members")) {
+                        var m = e.getAsJsonObject();
+                        String u = m.get("uuid").getAsString();
+                        if (u.equals(dev.phonemod.phone.net.Net.me())) continue;
+                        Peer p = new Peer(u, m.has("name") ? m.get("name").getAsString() : "?");
+                        p.joined = true;
+                        peers.put(u, p);
+                    }
+                    if (!peers.containsKey(peer) && !peers.isEmpty()) { Peer first = peers.values().iterator().next(); peer = first.uuid; peerName = first.name; }
+                    else if (peers.containsKey(peer)) peerName = peers.get(peer).name;
+                }
+                for (Peer p : peers.values()) if (!p.ringing) p.joined = true;
+                if (state == State.ACTIVE) return;
                 setState(State.ACTIVE);
                 started = System.currentTimeMillis();
                 startMedia();
             }
+            case "joined" -> {
+                if (!id.equals(callId)) return;
+                String u = f.str("uuid");
+                Peer p = peers.computeIfAbsent(u, k -> new Peer(k, f.str("name")));
+                p.ringing = false;
+                p.joined = true;
+                if (f.str("name") != null) p.name = f.str("name");
+                dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.CONNECT);
+                sendState();
+            }
+            case "adding" -> {
+                if (!id.equals(callId)) return;
+                String u = f.str("uuid");
+                if (u == null || u.equals(dev.phonemod.phone.net.Net.me())) return;
+                Peer p = peers.computeIfAbsent(u, k -> new Peer(k, f.str("name")));
+                if (!p.joined) p.ringing = true;
+            }
+            case "left" -> {
+                if (!id.equals(callId)) return;
+                String u = f.str("uuid");
+                Peer p = peers.remove(u);
+                if (p == null) return;
+                if (audio != null) audio.removeStream(u);
+                p.release();
+                if (u.equals(peer) && !peers.isEmpty()) { Peer first = peers.values().iterator().next(); peer = first.uuid; peerName = first.name; }
+                String r = f.str("reason");
+                if (!"ended".equals(r) && !"cancelled".equals(r))
+                    Phone.get().notify(p.name, "declined".equals(r) ? "Declined" : "missed".equals(r) ? "Didn't answer" : "Left the call", null, "phone", null);
+            }
             case "call_fail" -> {
                 if (!id.equals(callId)) return;
                 String r = f.str("reason");
+                String who = f.str("who");
+                if (who != null) {
+                    // adding someone to the call didn't work; the call goes on
+                    Peer p = peers.remove(who);
+                    String n = p == null ? "They" : p.name;
+                    Phone.get().notify(n, switch (r == null ? "" : r) {
+                        case "offline" -> "is offline";
+                        case "busy" -> "is on another call";
+                        case "full" -> "The call is full";
+                        default -> "couldn't be added";
+                    }, null, "phone", null);
+                    return;
+                }
                 String text = switch (r == null ? "" : r) {
                     case "offline" -> peerName + " is offline";
                     case "busy" -> peerName + " is on another call";
@@ -228,8 +374,10 @@ public final class CallManager {
             }
             case "cstate" -> {
                 if (!id.equals(callId)) return;
-                peerCam = f.bool("cam");
-                peerMuted = f.bool("mute");
+                String from = f.str("from");
+                Peer p = peers.get(from != null ? from : peer);
+                if (p != null) { p.cam = f.bool("cam"); p.muted = f.bool("mute"); p.share = f.bool("share"); }
+                if (from == null || from.equals(peer)) { peerCam = f.bool("cam"); peerMuted = f.bool("mute"); }
             }
             default -> {}
         }
@@ -243,20 +391,25 @@ public final class CallManager {
     private void media(Frames.Frame f) {
         String id = f.str("callId");
         if (id == null || !id.equals(callId) || state != State.ACTIVE) return;
+        String from = f.str("from");
+        String key = from != null ? from : peer;
         if (f.type().equals("a")) {
             AudioIO a = audio;
             if (a != null) {
-                if ("o".equals(f.str("c"))) a.playOpus(f.json().get("s").getAsInt(), f.data());
-                else a.play(f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000); // an older phone
+                if ("o".equals(f.str("c"))) a.playOpus(key, f.json().get("s").getAsInt(), f.data());
+                else a.play(key, f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000); // an older phone
             }
         } else if (f.type().equals("v")) {
+            Peer pr = peers.get(key);
+            if (pr == null) return;
+            pr.screen = f.json().has("scr");
             // only decode the newest picture: a backlog here is what made calls seconds behind
-            if (remoteJpg.getAndSet(f.data()) == null) Images.WORKER.submit(() -> {
+            if (pr.jpg.getAndSet(f.data()) == null) Images.WORKER.submit(() -> {
                 byte[] jpg;
-                while ((jpg = remoteJpg.getAndSet(null)) != null) {
+                while ((jpg = pr.jpg.getAndSet(null)) != null) {
                     try {
-                        pendingRemote = Images.pixels(Images.decode(jpg));
-                        lastRemoteFrame = System.currentTimeMillis();
+                        pr.pending = Images.pixels(Images.decode(jpg));
+                        pr.lastFrame = lastRemoteFrame = System.currentTimeMillis();
                     } catch (Exception ignored) {}
                 }
             });
@@ -331,27 +484,35 @@ public final class CallManager {
             final String id = callId;
             feed = ViewCapture.open(VIDEO_W, VIDEO_H, VIDEO_FPS, px -> {
                 pendingSelf = px;
-                try {
-                    long now = System.nanoTime();
-                    if (videoRefill == 0) videoRefill = now;
-                    videoTokens = Math.min(VIDEO_BUDGET / 3.0, videoTokens + (now - videoRefill) / 1e9 * VIDEO_BUDGET);
-                    videoRefill = now;
-                    if (videoTokens <= 0) return; // over the limit: skip this picture rather than fall behind
-                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), jpegQ);
-                    videoTokens -= jpg.length + 64;
-                    // steer the picture size toward what fits the limit at full frame rate
-                    int want = VIDEO_BUDGET / VIDEO_FPS;
-                    if (jpg.length > want * 1.15f) jpegQ = Math.max(0.42f, jpegQ - 0.04f);
-                    else if (jpg.length < want * 0.8f) jpegQ = Math.min(0.86f, jpegQ + 0.02f);
-                    JsonObject o = RelayClient.msg("v");
-                    o.addProperty("callId", id);
-                    RelayClient.get().send(o, jpg);
-                } catch (Exception ignored) {}
+                if (!sharing) sendVideo(id, px, false);
             });
         } else if (!camOn && feed != null) {
             ViewCapture.close(feed);
             feed = null;
         }
+    }
+
+    /** one picture to everyone in the call, kept under the relay's limit (any thread) */
+    private synchronized void sendVideo(String id, Images.Pixels px, boolean screen) {
+        try {
+            long now = System.nanoTime();
+            if (videoRefill == 0) videoRefill = now;
+            videoTokens = Math.min(VIDEO_BUDGET / 3.0, videoTokens + (now - videoRefill) / 1e9 * VIDEO_BUDGET);
+            videoRefill = now;
+            if (videoTokens <= 0) return; // over the limit: skip this picture rather than fall behind
+            byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), screen ? Math.max(0.6f, jpegQ) : jpegQ);
+            videoTokens -= jpg.length + 64;
+            // steer the picture size toward what fits the limit at full frame rate
+            int want = VIDEO_BUDGET / VIDEO_FPS;
+            if (!screen) {
+                if (jpg.length > want * 1.15f) jpegQ = Math.max(0.42f, jpegQ - 0.04f);
+                else if (jpg.length < want * 0.8f) jpegQ = Math.min(0.86f, jpegQ + 0.02f);
+            }
+            JsonObject o = RelayClient.msg("v");
+            o.addProperty("callId", id);
+            if (screen) o.addProperty("scr", 1);
+            RelayClient.get().send(o, jpg);
+        } catch (Exception ignored) {}
     }
 
     private void applyCameraView() {
@@ -364,11 +525,14 @@ public final class CallManager {
         o.addProperty("callId", callId);
         o.addProperty("cam", camOn);
         o.addProperty("mute", muted);
+        o.addProperty("share", sharing);
         RelayClient.get().send(o, null);
     }
 
     private void end(String text, boolean local) {
         endText = text;
+        sharing = false;
+        dev.phonemod.phone.media.PhoneCapture.shareSink = null;
         ViewCapture.close(feed);
         feed = null;
         if (audio != null) { audio.stop(); audio = null; }
@@ -383,6 +547,9 @@ public final class CallManager {
     }
 
     private void reset() {
+        for (Peer p : peers.values()) p.release();
+        peers.clear();
+        sharing = false;
         muted = speaker = front = peerCam = peerMuted = false;
         camOn = false;
         endText = null;

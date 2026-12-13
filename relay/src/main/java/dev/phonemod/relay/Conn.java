@@ -50,9 +50,12 @@ final class Conn {
 
    void send(JsonObject json, byte[] data) {
       if (json.has("t") && json.get("t").getAsString().equals("v")) {
+         // only the newest picture from each person waits (a group call has several)
+         String from = json.has("from") ? json.get("from").getAsString() : "";
+         this.video.removeIf(o -> from.equals(o.json().has("from") ? o.json().get("from").getAsString() : ""));
          this.video.offer(new Conn.Out(json, data));
 
-         while (this.video.size() > 1) {
+         while (this.video.size() > 8) {
             this.video.pollFirst();
          }
       } else {
@@ -131,7 +134,8 @@ final class Conn {
 
             RelayServer.Call c = this.relay.activeCallOf(this.uuid);
             if (c != null) {
-               this.relay.endCall(c, "disconnected", this.uuid);
+               if (c.group) this.relay.leaveCall(c, this.uuid, "disconnected");
+               else this.relay.endCall(c, "disconnected", this.uuid);
             }
 
             this.relay.broadcastPresence(this.uuid);
@@ -294,9 +298,14 @@ final class Conn {
             case "decline_call":
             case "hangup":
                RelayServer.Call c = this.relay.calls.get(f.str("callId"));
-               if (c != null && (c.caller.equals(this.uuid) || c.callee.equals(this.uuid))) {
-                  this.relay.endCall(c, f.type().equals("hangup") ? (c.answered ? "ended" : "cancelled") : "declined", this.uuid);
+               if (c != null && c.has(this.uuid)) {
+                  String why = f.type().equals("hangup") ? (c.answered ? "ended" : "cancelled") : "declined";
+                  if (c.group) this.relay.leaveCall(c, this.uuid, why);
+                  else this.relay.endCall(c, why, this.uuid);
                }
+               break;
+            case "call_add":
+               this.onCallAdd(f);
                break;
             case "cstate":
             case "v":
@@ -627,6 +636,7 @@ final class Conn {
             }
 
             RelayServer.Call c = new RelayServer.Call(callId, this.uuid, to);
+            c.video = f.bool("video");
             this.relay.calls.put(callId, c);
             JsonObject ring = msg("ring");
             ring.addProperty("callId", callId);
@@ -643,22 +653,74 @@ final class Conn {
 
    private void onAnswer(Frames.Frame f) {
       RelayServer.Call c = this.relay.calls.get(f.str("callId"));
-      if (c != null && c.callee.equals(this.uuid) && !c.answered) {
-         c.answered = true;
-         JsonObject o = msg("answered");
-         o.addProperty("callId", c.id);
-         this.relay.send(c.caller, o, null);
-         this.send(o, null);
+      if (c == null || !c.invited.containsKey(this.uuid) || c.joined.contains(this.uuid)) return;
+      c.invited.remove(this.uuid);
+      boolean first = !c.answered;
+      c.answered = true;
+      // everyone already in it (with names), for the new person's screen
+      com.google.gson.JsonArray members = new com.google.gson.JsonArray();
+      for (String u : c.joined) {
+         JsonObject m = new JsonObject();
+         m.addProperty("uuid", u);
+         m.addProperty("name", this.relay.store.nameOf(u));
+         members.add(m);
       }
+      c.joined.add(this.uuid);
+      JsonObject o = msg("answered");
+      o.addProperty("callId", c.id);
+      o.add("members", members);
+      this.send(o, null);
+      if (first) {
+         JsonObject a = msg("answered");
+         a.addProperty("callId", c.id);
+         this.relay.send(c.caller, a, null);
+      }
+      JsonObject j = msg("joined");
+      j.addProperty("callId", c.id);
+      j.addProperty("uuid", this.uuid);
+      j.addProperty("name", this.name);
+      for (String u : c.joined) if (!u.equals(this.uuid) && !(first && u.equals(c.caller))) this.relay.send(u, j, null);
+   }
+
+   /** someone in a call rings one of their contacts into it (Group FaceTime) */
+   private void onCallAdd(Frames.Frame f) {
+      RelayServer.Call c = this.relay.calls.get(f.str("callId"));
+      String to = f.str("to");
+      if (c == null || to == null || !c.joined.contains(this.uuid) || c.has(to)) return;
+      JsonObject fail = msg("call_fail");
+      fail.addProperty("callId", c.id);
+      fail.addProperty("who", to);
+      if (!this.relay.store.areContacts(this.uuid, to)) { fail.addProperty("reason", "not_contact"); this.send(fail, null); return; }
+      if (!this.relay.online.containsKey(to)) { fail.addProperty("reason", "offline"); this.send(fail, null); return; }
+      if (this.relay.activeCallOf(to) != null) { fail.addProperty("reason", "busy"); this.send(fail, null); return; }
+      if (c.joined.size() + c.invited.size() >= 8) { fail.addProperty("reason", "full"); this.send(fail, null); return; }
+      c.group = true;
+      c.invited.put(to, System.currentTimeMillis());
+      com.google.gson.JsonArray members = new com.google.gson.JsonArray();
+      for (String u : c.joined) members.add(this.relay.store.nameOf(u));
+      JsonObject ring = msg("ring");
+      ring.addProperty("callId", c.id);
+      ring.addProperty("from", this.uuid);
+      ring.addProperty("fromName", this.name);
+      ring.addProperty("video", c.video);
+      ring.addProperty("group", true);
+      ring.add("names", members);
+      this.relay.send(to, ring, null);
+      JsonObject r = msg("adding");
+      r.addProperty("callId", c.id);
+      r.addProperty("uuid", to);
+      r.addProperty("name", this.relay.store.nameOf(to));
+      for (String u : c.joined) this.relay.send(u, r, null);
    }
 
    private void onMedia(Frames.Frame f) {
       RelayServer.Call c = this.relay.calls.get(f.str("callId"));
-      if (c != null && c.answered && (c.caller.equals(this.uuid) || c.callee.equals(this.uuid))) {
-         if (!f.type().equals("v") || this.spendMedia(f.data().length + 64)) {
-            this.relay.send(c.other(this.uuid), f.json(), f.data());
-         }
-      }
+      if (c == null || !c.answered || !c.joined.contains(this.uuid)) return;
+      if (f.type().equals("v") && !this.spendMedia(f.data().length + 64)) return;
+      // to everyone else in the call, saying who it's from
+      JsonObject j = f.json().deepCopy();
+      j.addProperty("from", this.uuid);
+      for (String u : c.joined) if (!u.equals(this.uuid)) this.relay.send(u, j, f.data());
    }
 
    private record Out(JsonObject json, byte[] data) {

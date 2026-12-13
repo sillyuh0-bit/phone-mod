@@ -2,7 +2,8 @@
 import json, os, socket, struct, threading, time, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ME = '069a79f4-44e9-4726-a5be-fca90e38aaf5'
+ME = os.environ.get('BOT_UUID', '069a79f4-44e9-4726-a5be-fca90e38aaf5')
+NAME = os.environ.get('BOT_NAME', 'Notch')
 PHOTO = open(os.path.join(HERE, 'photo.jpg'), 'rb').read()
 FRAMES = [open(os.path.join(HERE, f), 'rb').read() for f in ('frame1.jpg', 'frame2.jpg')]
 lock = threading.Lock()
@@ -32,12 +33,23 @@ def run():
         tot, jl = struct.unpack('>ii', exact(8))
         body = exact(tot - 4)
         return json.loads(body[:jl]), body[jl:]
-    send({'t': 'hello', 'name': 'Notch', 'uuid': ME, 'status': 'Playing on mc.hypixel.net'})
+    send({'t': 'hello', 'name': NAME, 'uuid': ME, 'status': 'Playing on mc.hypixel.net'})
     recv()
     send({'t': 'login'})
     w, _ = recv()
     print('bob: logged in', w.get('name'), flush=True)
     call = {'id': None}
+    # friend requests sent while we were away
+    for r in (w.get('requests') or []):
+        uid = r.get('uuid') if isinstance(r, dict) else r
+        if uid: send({'t': 'accept', 'uuid': uid})
+    # keep the connection alive (the relay drops a phone that's silent for a minute)
+    def pinger():
+        while True:
+            time.sleep(15)
+            try: send({'t': 'ping'})
+            except Exception: return
+    threading.Thread(target=pinger, daemon=True).start()
 
     def stream(cid):
         i = 0

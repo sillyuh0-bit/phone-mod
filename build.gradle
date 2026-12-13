@@ -1,8 +1,8 @@
 plugins {
-    id 'fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
 }
 
 subprojects {
-    version = project.mod_version
+    version = project.mod_version + (project.hasProperty('mc_tag') && project.name != 'relay' ? "+mc${project.mc_tag}" : "")
     group = 'dev.phonemod'
 }

@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom'
+    id 'net.fabricmc.fabric-loom'
 }
 
 base { archivesName = 'noxphone' }
@@ -15,9 +15,8 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
     // custom ringtones: AAC in MP4 / M4A (JAAD, public domain) and MP3 (JLayer, LGPL), packed into the mod jar
     implementation "de.sfuhrm:jaad:0.8.7"
@@ -43,8 +42,8 @@ fabricApi {
 
 dependencies {
     // Rail Runners is loaded in the in-game test too
-    gametestRuntimeOnly project(path: ':railrunners', configuration: 'namedElements')
-    localRuntime project(path: ':railrunners', configuration: 'namedElements')
+    gametestRuntimeOnly project(':railrunners')
+    localRuntime project(':railrunners')
 }
 
 processResources {
@@ -53,11 +52,11 @@ processResources {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
-tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }
 
 // Prints public signatures of classes so API details can be checked from CI logs:
 //   gradle :phone:probe -Pclasses=net.minecraft.client.Screenshot,...
@@ -72,7 +71,7 @@ tasks.register('probe') {
             def slug = n.substring(9).trim()
             try {
                 def ua = ['User-Agent': 'noxphone-ci']
-                def api = new URL("https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D").getText(requestProperties: ua)
+                def api = new URL("https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%22${project.minecraft_version}%22%5D").getText(requestProperties: ua)
                 def v = new groovy.json.JsonSlurper().parseText(api)[0]
                 def f = v.files.find { it.primary } ?: v.files[0]
                 def jf = file("${buildDir}/probe-${slug}.jar")
@@ -88,7 +87,7 @@ tasks.register('probe') {
             def rj = file("${buildDir}/rinku-probe.jar")
             try {
                 def ua = ['User-Agent': 'noxphone-ci']
-                def api = new URL('https://api.modrinth.com/v2/project/rinku/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D').getText(requestProperties: ua)
+                def api = new URL("https://api.modrinth.com/v2/project/rinku/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%22${project.minecraft_version}%22%5D").getText(requestProperties: ua)
                 def v = new groovy.json.JsonSlurper().parseText(api)[0]
                 def f = v.files.find { it.primary } ?: v.files[0]
                 rj.parentFile.mkdirs()

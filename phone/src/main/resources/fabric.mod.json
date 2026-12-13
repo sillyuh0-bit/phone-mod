@@ -3,7 +3,7 @@
   "id": "phone",
   "version": "${version}",
   "name": "NoxPhone",
-  "description": "NoxPhone — by noxcoded\nA fully working iPhone-style phone for Minecraft 1.21.11 (Fabric). Press K to pull it out, J to use it.",
+  "description": "NoxPhone — by noxcoded\nA fully working iPhone-style phone for Minecraft 26.1 (Fabric). Press K to pull it out, J to use it.",
   "authors": [
     "noxcoded"
   ],
@@ -24,7 +24,7 @@
   "depends": {
     "fabricloader": ">=0.16.0",
     "fabric-api": "*",
-    "minecraft": "~1.21.11"
+    "minecraft": "~26.1"
   },
   "suggests": {
     "voicechat": "*",

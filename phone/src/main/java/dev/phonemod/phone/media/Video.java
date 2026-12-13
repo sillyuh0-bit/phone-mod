@@ -48,12 +48,18 @@ public final class Video {
 
     public static long recordedMs() { return recording ? System.currentTimeMillis() - startedAt : 0; }
 
-    public static void start() {
+    private static boolean withSound;
+
+    public static void start() { start(true); }
+
+    /** @param sound record the microphone too (screen recordings don't) */
+    public static void start(boolean sound) {
         synchronized (frames) { frames.clear(); times.clear(); }
         startedAt = System.currentTimeMillis();
         lastFrame = 0;
         recording = true;
-        VoiceNotes.start(); // the sound (a video without it if there's no microphone)
+        withSound = sound;
+        if (sound) VoiceNotes.start(); // the sound (a video without it if there's no microphone)
     }
 
     /** a camera frame while recording (any thread) */
@@ -82,7 +88,7 @@ public final class Video {
         if (!recording) return;
         recording = false;
         long dur = System.currentTimeMillis() - startedAt;
-        byte[] audio = VoiceNotes.stop();
+        byte[] audio = withSound ? VoiceNotes.stop() : null;
         ENCODER.submit(() -> {
             Path out = null;
             try {

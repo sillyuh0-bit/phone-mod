@@ -657,6 +657,7 @@ public final class SnapApp extends BaseApp {
 
     private void startVideo() {
         if (recording) return;
+        if (dev.phonemod.phone.media.PhoneCapture.recording()) { capturePressed = false; Phone.get().notify("Snapcraft", "Stop the screen recording first", null, "snap", null); return; }
         recording = true;
         Video.start();
         Sounds.play(Sounds.BEEP, 1.6f, 0.5f);

@@ -121,6 +121,8 @@ public final class ControlCenter {
         if (G.in(x, y, col(1), row(2), TILE, TILE)) { close(); p.unlock(); p.open("clock"); return; }
         if (G.in(x, y, col(0), row(3), TILE, TILE)) { close(); p.unlock(); p.open("camera"); return; }
         if (G.in(x, y, col(1), row(3), TILE, TILE)) { close(); p.unlock(); p.open("notes"); return; }
+        if (G.in(x, y, col(0), row(4), TILE, TILE)) { close(); dev.phonemod.phone.media.PhoneCapture.screenshot(450); return; }
+        if (G.in(x, y, col(1), row(4), TILE, TILE)) { close(); dev.phonemod.phone.media.PhoneCapture.toggleRecording(); return; }
         {
             int mx0 = col(2), my0 = row(3) + 4, mw = TILE * 2 + GAP, mh = TILE + 8;
             if (G.in(x, y, mx0, my0, mw, mh)) {
@@ -133,7 +135,7 @@ public final class ControlCenter {
                 return;
             }
         }
-        if (y > row(3) + TILE + 10 || y < TOP - 10) close();
+        if (y > row(4) + TILE + 10 || y < TOP - 10) close();
     }
 
     private static void click() { Sounds.play(Sounds.TOGGLE); }
@@ -182,6 +184,26 @@ public final class ControlCenter {
         tile(g, col(1), row(2), TILE, TILE, false, 0, "clock", a);
         tile(g, col(0), row(3), TILE, TILE, false, 0, "camera", a);
         tile(g, col(1), row(3), TILE, TILE, false, 0, "notes", a);
+        // screenshot and screen recording
+        tile(g, col(0), row(4), TILE, TILE, false, 0, null, a);
+        {
+            int cx = col(0) + TILE / 2, cy = row(4) + TILE / 2, c = alpha(0xFFFFFFFF, a);
+            // a frame of four corners
+            g.fill(cx - 8, cy - 7, 5, 1, c); g.fill(cx - 8, cy - 7, 1, 5, c);
+            g.fill(cx + 4, cy - 7, 5, 1, c); g.fill(cx + 8, cy - 7, 1, 5, c);
+            g.fill(cx - 8, cy + 7, 5, 1, c); g.fill(cx - 8, cy + 3, 1, 5, c);
+            g.fill(cx + 4, cy + 7, 5, 1, c); g.fill(cx + 8, cy + 3, 1, 5, c);
+        }
+        boolean rec = dev.phonemod.phone.media.PhoneCapture.recording();
+        tile(g, col(1), row(4), TILE, TILE, rec, 0xFFFFFFFF, null, a);
+        {
+            int cx = col(1) + TILE / 2, cy = row(4) + TILE / 2;
+            g.circle(cx, cy, 8, alpha(rec ? 0xFFFF3B30 : 0xFFFFFFFF, a));
+            g.circle(cx, cy, 6, alpha(rec ? 0xFFFFFFFF : 0xFF343438, a));
+            g.circle(cx, cy, 4, alpha(rec ? 0xFFFF3B30 : 0xFFFFFFFF, a));
+        }
+        g.center("Screenshot", col(0) + TILE / 2f, row(4) + TILE + 3, alpha(0xAAFFFFFF, a), 0.42f);
+        g.center(rec ? "Stop" : "Record", col(1) + TILE / 2f, row(4) + TILE + 3, alpha(0xAAFFFFFF, a), 0.42f);
 
         // music: a wide tile under the sliders
         {
@@ -207,14 +229,14 @@ public final class ControlCenter {
         pose.popMatrix();
 
         // grabber at the bottom
-        g.round(G.W / 2 - 16, Math.round(row(3) + TILE + 26 - (1 - e) * 40), 32, 3, 2, alpha(0x88FFFFFF, a));
+        g.round(G.W / 2 - 16, Math.round(row(4) + TILE + 26 - (1 - e) * 40), 32, 3, 2, alpha(0x88FFFFFF, a));
     }
 
     private static void tile(G g, int x, int y, int w, int h, boolean on, int onColor, String icon, int a) {
         boolean lightTile = on && (onColor & 0xFFFFFF) == 0xFFFFFF;
         g.round(x, y, w, h, 12, alpha(on ? onColor : 0xE6343438, a));
         int ic = lightTile ? 0xFF1C1C1E : 0xFFFFFFFF;
-        g.image(Ids.of("textures/ui/" + icon + ".png"), x + w / 2f - 7, y + h / 2f - 7, 14, 14, 64, 64, alpha(ic, a));
+        if (icon != null) g.image(Ids.of("textures/ui/" + icon + ".png"), x + w / 2f - 7, y + h / 2f - 7, 14, 14, 64, 64, alpha(ic, a));
     }
 
     private static void slider(G g, int x, int y, float v, String icon, int a) {

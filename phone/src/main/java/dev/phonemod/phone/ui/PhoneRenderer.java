@@ -90,6 +90,11 @@ public final class PhoneRenderer {
         if (!app.fullscreen() || ControlCenter.active()) statusBar(g, app.lightStatusBar() || ControlCenter.active());
         island(g);
         if (app != phone.lock) banners(g);
+        if (app.fullscreen() && !ControlCenter.active() && dev.phonemod.phone.media.PhoneCapture.recording()) {
+            g.circle(16, 12, 5, 0xCC000000);
+            g.circle(16, 12, 3, 0xFFFF3B30);
+        }
+        dev.phonemod.phone.media.PhoneCapture.overlay(g);
         g.round(G.W / 2 - 34, G.H - 7, 68, 3, 2, app.lightStatusBar() || app == phone.home || app == phone.lock ? 0xFFFFFFFF : 0xFF000000);
         g.unclip();
 
@@ -175,7 +180,11 @@ public final class PhoneRenderer {
         var pose = g.g.pose();
         pose.pushMatrix();
         pose.translate(0, 1.5f);
-        g.text(time(), 15, 7.5f, c, 0.75f);
+        if (dev.phonemod.phone.media.PhoneCapture.recording()) {
+            // recording the screen: the time sits on a red pill
+            g.round(9, 5, 33, 13, 6, 0xFFFF3B30);
+            g.text(time(), 15, 7.5f, 0xFFFFFFFF, 0.75f);
+        } else g.text(time(), 15, 7.5f, c, 0.75f);
         int x = G.W - 13;
         // battery
         g.round(x - 14, 8, 13, 7, 2, c);

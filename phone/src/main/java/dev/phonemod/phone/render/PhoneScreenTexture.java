@@ -124,6 +124,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
             }
             state.reset();
 
+            dev.phonemod.phone.media.PhoneCapture.afterScreen(target);
             enc.copyTextureToTexture(target.getColorTexture(), tex.texture, 0, 0, 0, 0, 0, tw, th);
             vTop = flipV ? th / (float) tex.h : 0;
             vBottom = flipV ? 0 : th / (float) tex.h;

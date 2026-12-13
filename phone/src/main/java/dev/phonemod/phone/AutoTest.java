@@ -397,6 +397,17 @@ public final class AutoTest {
             dev.phonemod.phone.apps.GramApp.INSTANCE.testProfile(Net.me()); }, null, 40, 0);
         step("152_gram_profile", mc -> { var pr = dev.phonemod.phone.net.GramClient.profiles.get(Net.me()); log("gram bio=" + (pr == null ? null : pr.bio) + " highlights=" + (pr == null ? -1 : pr.highlights.size())); }, null, 10, 0);
         step(null, mc -> { dev.phonemod.phone.apps.GramApp.INSTANCE.testFeed(); Phone.get().goHome(); }, null, 10, 0);
+        // ---- screenshot and screen recording of the phone ----
+        step(null, mc -> { Phone.get().goHome(); dev.phonemod.phone.ui.ControlCenter.mouseClicked(150, 5);
+            dev.phonemod.phone.ui.ControlCenter.mouseDragged(150, 120); dev.phonemod.phone.ui.ControlCenter.mouseDragged(150, 220);
+            dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
+        step("153_cc_capture", mc -> {}, null, 5, 0);
+        step(null, mc -> { dev.phonemod.phone.ui.ControlCenter.close(); dev.phonemod.phone.media.PhoneCapture.screenshot(0); }, null, 6, 0);
+        step("154_screenshot", mc -> {}, null, 30, 0);
+        step(null, mc -> { log("phone screenshot: " + dev.phonemod.phone.media.PhoneCapture.lastShot()); dev.phonemod.phone.media.PhoneCapture.toggleRecording(); Phone.get().open("weather"); }, null, 40, 0);
+        step("155_recording", mc -> Phone.get().goHome(), null, 30, 0);
+        step(null, mc -> dev.phonemod.phone.media.PhoneCapture.toggleRecording(), null, 60, 0);
+        step(null, mc -> { var v = firstVideo(); log("screen recording: " + v + " frames=" + (v == null ? -1 : safeFrames(v))); }, null, 5, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);
@@ -458,6 +469,10 @@ public final class AutoTest {
     private static Path firstVideo() {
         for (Path p : dev.phonemod.phone.media.Photos.list()) if (dev.phonemod.phone.media.Video.isVideo(p)) return p;
         return null;
+    }
+
+    private static int safeFrames(java.nio.file.Path v) {
+        try { return dev.phonemod.phone.media.Video.read(v).frames().size(); } catch (Exception e) { return -2; }
     }
 
     private static void log(String s) { System.out.println("[phone-autotest] " + s); }

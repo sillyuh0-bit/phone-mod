@@ -70,7 +70,7 @@ public final class CameraApp extends BaseApp {
 
     private void onFrame(Images.Pixels px) {
         pending = px;
-        if (dev.phonemod.phone.media.Video.recording()) dev.phonemod.phone.media.Video.frame(filter == 0 ? px : filtered(px, filter));
+        if (dev.phonemod.phone.media.Video.recording() && !dev.phonemod.phone.media.PhoneCapture.recording()) dev.phonemod.phone.media.Video.frame(filter == 0 ? px : filtered(px, filter));
     }
 
     private boolean selfie() { return mode == SELFIE || (front && (mode == PORTRAIT || mode == MOMENTS || mode == VIDEO)); }
@@ -456,6 +456,7 @@ public final class CameraApp extends BaseApp {
 
     private void toggleRecording() {
         if (dev.phonemod.phone.media.Video.recording()) stopRecording();
+        else if (dev.phonemod.phone.media.PhoneCapture.recording()) Phone.get().notify("Camera", "Stop the screen recording first", null, "camera", null);
         else {
             dev.phonemod.phone.media.Video.start();
             Sounds.play(Sounds.BEEP, 1.6f, 0.5f);
@@ -463,7 +464,7 @@ public final class CameraApp extends BaseApp {
     }
 
     private void stopRecording() {
-        if (!dev.phonemod.phone.media.Video.recording()) return;
+        if (!dev.phonemod.phone.media.Video.recording() || dev.phonemod.phone.media.PhoneCapture.recording()) return;
         Sounds.play(Sounds.BEEP, 1.2f, 0.5f);
         saving = true;
         dev.phonemod.phone.media.Video.stop(path -> {

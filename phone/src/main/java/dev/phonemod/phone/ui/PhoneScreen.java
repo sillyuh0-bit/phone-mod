@@ -108,6 +108,7 @@ public final class PhoneScreen extends Screen {
             Phone.get().open(dev.phonemod.phone.apps.CallApp.INSTANCE);
             return true;
         }
+        if (dev.phonemod.phone.media.PhoneCapture.tapThumb(px, py)) return true;
         Phone.Banner b = PhoneRenderer.bannerAt(px, py);
         if (b != null) {
             // held: drag it up or sideways to clear it, or let go to open it
@@ -191,6 +192,8 @@ public final class PhoneScreen extends Screen {
             Phone.get().toggleLandscape();
             return true;
         }
+        if (PhoneMod.SHOT_KEY.matches(e)) { dev.phonemod.phone.media.PhoneCapture.screenshot(0); return true; }
+        if (PhoneMod.RECORD_KEY.matches(e)) { dev.phonemod.phone.media.PhoneCapture.toggleRecording(); return true; }
         if (PhoneMod.POINTER_KEY.matches(e)) {
             var st = dev.phonemod.phone.data.Settings.get();
             st.secondCursor = !st.secondCursor;

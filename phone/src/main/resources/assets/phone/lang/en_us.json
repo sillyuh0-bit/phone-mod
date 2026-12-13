@@ -4,5 +4,7 @@
   "key.category.phone.phone": "NoxPhone",
   "key.phone.cursor": "Free the mouse to tap the phone (without raising it)",
   "key.phone.pointer": "Show a second cursor on the phone (on/off)",
-  "key.phone.landscape": "Turn the phone sideways (landscape apps)"
+  "key.phone.landscape": "Turn the phone sideways (landscape apps)",
+  "key.phone.screenshot": "Screenshot the phone's screen",
+  "key.phone.record": "Start / stop screen recording the phone"
 }

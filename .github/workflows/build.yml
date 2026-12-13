@@ -117,7 +117,8 @@ jobs:
           mkdir -p /tmp/keep-shots && find . -path '*phone-autotest*' -name '*.png' -exec cp {} /tmp/keep-shots/ \;
           rm -rf phone/run/saves/* phone/run/phone-autotest
           mkdir -p phone/run/mods
-          URL=$(curl -s 'https://api.modrinth.com/v2/project/sodium/version?game_versions=%5B%221.21.11%22%5D&loaders=%5B%22fabric%22%5D' | jq -r '.[0].files[0].url')
+          MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          URL=$(curl -s "https://api.modrinth.com/v2/project/sodium/version?game_versions=%5B%22$MC%22%5D&loaders=%5B%22fabric%22%5D" | jq -r '.[0].files[0].url')
           echo "sodium: $URL"; curl -sL "$URL" -o phone/run/mods/sodium.jar
           xvfb-run -a -s "-screen 0 1280x720x24" timeout 12m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > sodiumtest-out.txt 2>&1 || true
           rm -f phone/run/mods/sodium.jar

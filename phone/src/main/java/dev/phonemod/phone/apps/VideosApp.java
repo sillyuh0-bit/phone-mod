@@ -33,6 +33,7 @@ public final class VideosApp extends BaseApp {
     private String editing;
     private long caretMoved, leftAt;
     private boolean pausedAway;
+    private int soundTicks;
 
     // a finger on the page: a tap clicks, a swipe scrolls (and glides on, like iOS)
     private boolean pagePress, pageScroll;
@@ -271,6 +272,12 @@ public final class VideosApp extends BaseApp {
         if (here && !p.visible()) {
             if (!pausedAway) { web.js(PAUSE_ALL); pausedAway = true; }
         } else pausedAway = false;
+        // sound on: mobile sites start videos muted; the phone's volume sets how loud
+        if (here && p.visible() && browsing && ++soundTicks % 10 == 0) {
+            float v = Math.max(0f, Math.min(1f, Settings.get().volume));
+            web.js("document.querySelectorAll('video,audio').forEach(function(m){try{if(m.muted)m.muted=false;"
+                + "if(Math.abs(m.volume-" + v + ")>0.01)m.volume=" + v + ";}catch(e){}});");
+        }
         if (!here && leftAt > 0 && System.currentTimeMillis() - leftAt > 90_000) {
             web.close();
             browsing = false;

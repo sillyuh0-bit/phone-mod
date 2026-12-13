@@ -1,2 +1,2 @@
-modrinth:xaeros-minimap-fair
-list:^xaero\..*([Ww]aypoint|Session|MinimapProcessor|HudSession|XaeroMinimapSession)[A-Za-z]*\.class$
+modrinth:xaeros-minimap
+list:^xaero\..*([Ww]aypoint|Session)[A-Za-z]*\.class$

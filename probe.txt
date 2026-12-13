@@ -1,0 +1,12 @@
+list:(texture\.[A-Za-z]*Texture|RenderPipelines|TextureManager)\.class$
+net.minecraft.client.renderer.texture.TextureManager
+net.minecraft.util.Mth
+net.minecraft.client.resources.sounds.SimpleSoundInstance
+net.minecraft.client.gui.screens.Screen
+net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement
+net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
+net.minecraft.client.input.KeyEvent
+priv:net.minecraft.client.renderer.entity.player.AvatarRenderer
+com.mojang.renderpearl.api.commands.CommandEncoder
+net.minecraft.client.gui.GuiGraphicsExtractor
+net.minecraft.sounds.SoundEvents

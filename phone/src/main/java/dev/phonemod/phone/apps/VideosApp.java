@@ -275,8 +275,15 @@ public final class VideosApp extends BaseApp {
         // sound on: mobile sites start videos muted; the phone's volume sets how loud
         if (here && p.visible() && browsing && ++soundTicks % 10 == 0) {
             float v = Math.max(0f, Math.min(1f, Settings.get().volume));
-            web.js("document.querySelectorAll('video,audio').forEach(function(m){try{if(m.muted)m.muted=false;"
-                + "if(Math.abs(m.volume-" + v + ")>0.01)m.volume=" + v + ";}catch(e){}});");
+            // unmute each video once (not every tick: fighting the site's own mute made sound cut in and out),
+            // and only touch the volume when the phone's volume changes. YouTube goes through its own player.
+            web.js("(function(v){try{var p=document.getElementById('movie_player');"
+                + "if(p&&p.unMute&&p.getVideoData){var id=(p.getVideoData()||{}).video_id;"
+                + "if(id&&window.__npVid!==id){window.__npVid=id;if(p.isMuted())p.unMute();p.setVolume(Math.round(v*100));}"
+                + "else if(window.__npVol!==v){p.setVolume(Math.round(v*100));}window.__npVol=v;return;}"
+                + "var all=document.querySelectorAll('video,audio');for(var i=0;i<all.length;i++){var m=all[i];"
+                + "if(!m.__np){m.__np=1;m.muted=false;m.volume=v;}else if(window.__npVol!==v){m.volume=v;}}window.__npVol=v;"
+                + "}catch(e){}})(" + v + ");");
         }
         if (!here && leftAt > 0 && System.currentTimeMillis() - leftAt > 90_000) {
             web.close();

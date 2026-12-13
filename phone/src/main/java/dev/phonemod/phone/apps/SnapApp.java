@@ -174,7 +174,7 @@ public final class SnapApp extends BaseApp {
         hit(G.W - 32, App.STATUS, 28, 26, () -> { front = !front; applyLens(); Sounds.play(Sounds.TAP, 1.3f, 0.4f); });
 
         // the capture button: a ring, red and filling while recording
-        int cx = G.W / 2, cy = G.H - 66;
+        int cx = G.W / 2, cy = G.H - 84;
         if (recording) {
             float f = Math.min(1f, Video.recordedMs() / (float) MAX_VIDEO_MS);
             ring(g, cx, cy, 27, 4, 0x55FFFFFF, 1f);
@@ -190,9 +190,9 @@ public final class SnapApp extends BaseApp {
 
     /** Chat | Camera | Stories, with a red count on Chat */
     private void bottomTabs(G g, int sel) {
-        int y = G.H - 30;
+        int y = G.H - 42;
         boolean light = view == View.CHAT || view == View.STORIES;
-        if (light) g.fill(0, y - 6, G.W, 36, 0xFFFFFFFF);
+        if (light) { g.fill(0, y - 8, G.W, G.H - y + 8, 0xFFFFFFFF); g.fill(0, y - 8, G.W, 1, 0xFFEAEAEA); }
         int dim = light ? 0xFF9A9A9A : 0xCCFFFFFF;
         int[] xs = {G.W / 6, G.W / 2, G.W * 5 / 6};
         String[] icons = {"message", "camera", "story_ring"};
@@ -206,8 +206,8 @@ public final class SnapApp extends BaseApp {
         }
         int n = SnapClient.unopened();
         if (n > 0) {
-            g.circle(xs[0] + 8, y - 1, 6, RED);
-            g.center(String.valueOf(Math.min(n, 99)), xs[0] + 8, y - 4, 0xFFFFFFFF, 0.45f);
+            g.circle(xs[0] + 10, y - 3, 5, RED);
+            g.center(String.valueOf(Math.min(n, 9)), xs[0] + 10, y - 6, 0xFFFFFFFF, 0.45f);
         }
     }
 
@@ -248,7 +248,7 @@ public final class SnapApp extends BaseApp {
             hit(tx - 14, App.STATUS + 28, 28, 30, () -> timer = (timer + 1) % TIMERS.length);
         }
         // save to camera roll, send to
-        int by = G.H - 40;
+        int by = G.H - 46;
         g.round(10, by, 46, 22, 11, 0x66000000);
         g.center("Save", 33, by + 7, 0xFFFFFFFF, 0.6f);
         hit(10, by, 46, 22, this::saveTaken);
@@ -281,7 +281,7 @@ public final class SnapApp extends BaseApp {
         g.bold("Send To...", 26, top + 5, 0xFF000000, 0.85f);
         int y = top + 30 - Math.round(scroll);
         viewTop = top + 26;
-        viewBottom = G.H - 44;
+        viewBottom = G.H - 52;
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         // my story
         g.round(8, y, G.W - 16, 30, 10, 0xFFF4F4F4);
@@ -307,8 +307,8 @@ public final class SnapApp extends BaseApp {
         g.unclip();
         // bottom: who it's going to, and send
         if (!picked.isEmpty() || toStory) {
-            int by = G.H - 40;
-            g.fill(0, by - 4, G.W, 44, BLUE);
+            int by = G.H - 48;
+            g.fill(0, by - 4, G.W, G.H - by + 4, BLUE);
             List<String> names = new ArrayList<>();
             if (toStory) names.add("My Story");
             for (String u : picked) { var p = PhoneData.get().contacts.get(u); if (p != null) names.add(p.name); }
@@ -322,7 +322,13 @@ public final class SnapApp extends BaseApp {
     private static void check(G g, int cx, int cy, boolean on) {
         g.circle(cx, cy, 8, on ? BLUE : 0xFFCCCCCC);
         if (!on) g.circle(cx, cy, 6, 0xFFFFFFFF);
-        else g.center("v", cx, cy - 4, 0xFFFFFFFF, 0.6f);
+        else {
+            // a tick
+            g.fill(cx - 4, cy, 2, 2, 0xFFFFFFFF);
+            g.fill(cx - 3, cy + 1, 2, 2, 0xFFFFFFFF);
+            g.fill(cx - 1, cy + 2, 2, 2, 0xFFFFFFFF);
+            for (int i = 0; i < 5; i++) g.fill(cx + i, cy + 1 - i, 2, 2, 0xFFFFFFFF);
+        }
     }
 
     private void streakTag(G g, String uuid, int rightX, int y, boolean light) {
@@ -340,7 +346,7 @@ public final class SnapApp extends BaseApp {
         int top = App.STATUS + 4;
         g.bold("Chat", 12, top + 4, 0xFF000000, 1.1f);
         viewTop = top + 26;
-        viewBottom = G.H - 36;
+        viewBottom = G.H - 50;
         int y = viewTop - Math.round(scroll);
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         List<PhoneData.Person> friends = new ArrayList<>(PhoneData.get().contacts.values());
@@ -406,7 +412,7 @@ public final class SnapApp extends BaseApp {
         int top = App.STATUS + 4;
         g.bold("Stories", 12, top + 4, 0xFF000000, 1.1f);
         viewTop = top + 26;
-        viewBottom = G.H - 36;
+        viewBottom = G.H - 50;
         int y = viewTop - Math.round(scroll);
         g.clip(0, viewTop, G.W, viewBottom - viewTop);
         String me = Minecraft.getInstance().getUser().getProfileId().toString();
@@ -695,7 +701,7 @@ public final class SnapApp extends BaseApp {
     // ---------- touch and keys ----------
 
     private boolean onCapture(double x, double y) {
-        return view == View.CAMERA && Math.hypot(x - G.W / 2.0, y - (G.H - 66)) < 30;
+        return view == View.CAMERA && Math.hypot(x - G.W / 2.0, y - (G.H - 84)) < 30;
     }
 
     @Override

@@ -60,25 +60,54 @@ final class WebAudio {
         return Math.max(-32768, Math.min(32767, s));
     }
 
+    /**
+     * Keeps a line open and fed. If the speakers drop out (a USB device resetting, Windows switching
+     * output), the write stalls or throws: then it opens the line again on whatever works now.
+     */
     private void run() {
-        SourceDataLine line = null;
-        try {
-            AudioFormat fmt = new AudioFormat(rate, 16, 2, true, false);
-            line = AudioSystem.getSourceDataLine(fmt);
-            // about 120 ms of room: smooth, but still in step with the picture
-            line.open(fmt, (rate / 1000) * 4 * 120);
-            line.start();
-            while (running) {
-                byte[] b = queue.poll(200, TimeUnit.MILLISECONDS);
-                if (b != null) line.write(b, 0, b.length);
+        AudioFormat fmt = new AudioFormat(rate, 16, 2, true, false);
+        while (running) {
+            SourceDataLine line = null;
+            try {
+                line = AudioSystem.getSourceDataLine(fmt);
+                // about 150 ms of room: smooth, but still in step with the picture
+                line.open(fmt, (rate / 1000) * 4 * 150);
+                line.start();
+                long stuckSince = 0;
+                byte[] cur = null;
+                int off = 0;
+                while (running) {
+                    if (cur == null) {
+                        cur = queue.poll(200, TimeUnit.MILLISECONDS);
+                        off = 0;
+                        if (cur == null) continue;
+                    }
+                    int room = line.available();
+                    if (room <= 0) {
+                        // the device stopped taking sound: give it a moment, then start over
+                        if (stuckSince == 0) stuckSince = System.currentTimeMillis();
+                        else if (System.currentTimeMillis() - stuckSince > 400) { System.err.println("[phone] video sound: speakers stopped, reopening"); break; }
+                        Thread.sleep(3);
+                        continue;
+                    }
+                    stuckSince = 0;
+                    int n = Math.min(room - room % 4, cur.length - off);
+                    if (n <= 0) { Thread.sleep(2); continue; }
+                    line.write(cur, off, n);
+                    off += n;
+                    if (off >= cur.length) cur = null;
+                }
+            } catch (InterruptedException e) {
+                break;
+            } catch (Throwable t) {
+                System.err.println("[phone] video sound: " + t + " (trying again)");
+                try { Thread.sleep(300); } catch (InterruptedException e) { break; }
+            } finally {
+                if (line != null) {
+                    try { line.stop(); line.close(); } catch (Throwable ignored) {}
+                }
             }
-        } catch (InterruptedException ignored) {
-        } catch (Throwable t) {
-            System.err.println("[phone] video sound failed: " + t);
-        } finally {
-            if (line != null) {
-                try { line.stop(); line.close(); } catch (Throwable ignored) {}
-            }
+            queue.clear(); // after a gap, pick up where the video is now
         }
     }
 }

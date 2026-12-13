@@ -403,8 +403,11 @@ public final class AutoTest {
             log("pinned: " + (p == null ? null : p.pinned) + " roles bob=" + dev.phonemod.phone.net.Roles.of(BOB).size() + " jeb=" + dev.phonemod.phone.net.Roles.of(JEB).size() + " discord=" + dev.phonemod.phone.net.Roles.discord); }, null, 10, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("discord"); }, null, 100, 0);
         step("150d_discord", mc -> {}, null, 5, 0);
-        step(null, mc -> { Phone.get().goHome(); Phone.get().open("contacts"); }, null, 30, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("contacts"); var a = Phone.get().app("contacts"); for (int i = 0; i < 4; i++) a.back(); }, null, 30, 0);
         step("150e_contacts_roles", mc -> {}, null, 5, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.ContactsApp) Phone.get().app("contacts")).showPerson(BOB), null, 20, 0);
+        step("150f_contact_role", mc -> {}, null, 5, 0);
+        step(null, mc -> { var a = Phone.get().app("contacts"); a.back(); }, null, 5, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); }, null, 20, 0);
         step(null, mc -> dev.phonemod.phone.apps.GramApp.INSTANCE.testActivity(), null, 30, 0);
         step("151_gram_activity", mc -> log("gram activity: " + dev.phonemod.phone.net.GramClient.activity.size()), null, 10, 0);

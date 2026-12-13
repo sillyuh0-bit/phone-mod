@@ -361,6 +361,7 @@ final class Conn {
             case "g_hl_del":
             case "g_share":
             case "g_clike":
+            case "g_cpin":
                this.relay.gram.handle(this, f);
                break;
             default:

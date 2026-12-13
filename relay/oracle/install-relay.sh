@@ -71,6 +71,9 @@ else
 fi
 
 echo "== Service"
+# half the machine's memory, at most 1 GB (the free AMD micro VMs only have 1 GB)
+MEM_MB=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1024 ))
+HEAP=$(( MEM_MB / 2 )); [ "$HEAP" -gt 1024 ] && HEAP=1024; [ "$HEAP" -lt 256 ] && HEAP=256
 cat > /etc/systemd/system/phonerelay.service <<S
 [Unit]
 Description=NoxPhone relay
@@ -80,7 +83,7 @@ Wants=network-online.target
 [Service]
 User=phonerelay
 WorkingDirectory=$DIR
-ExecStart=$(command -v java) -Xms128m -Xmx1g -jar $DIR/phone-relay.jar
+ExecStart=$(command -v java) -Xms64m -Xmx${HEAP}m -jar $DIR/phone-relay.jar
 Restart=always
 RestartSec=3
 # give it time to save on stop

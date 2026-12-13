@@ -85,7 +85,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           GALLIUM_DRIVER: llvmpipe
         run: |
-          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 vulkan-tools libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libegl-dev > /dev/null; vulkaninfo --summary 2>&1 | head -20 || true
+          sudo apt-get update -qq > /dev/null; sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 vulkan-tools libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libegl1 libegl-dev > /dev/null; vulkaninfo --summary 2>&1 | head -20 || true
           xvfb-run -a -s "-screen 0 1280x720x24 -pixdepths 24 32 +extension GLX +render" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt
           code=${PIPESTATUS[0]}
           mkdir -p /tmp/out/screenshots /tmp/out/logs

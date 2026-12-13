@@ -1,0 +1,45 @@
+== Java
+== Files in /opt/phonerelay
+   bringing in relay-data.zip
+   done
+== Firewall (port 25620 TCP+UDP on this machine)
+== Service
+Created symlink '/etc/systemd/system/multi-user.target.wants/phonerelay.service' → '/etc/systemd/system/phonerelay.service'.
+
+Relay is running.
+   Dec 13 23:03:32 runnervm5g69j systemd[1]: Started phonerelay.service - NoxPhone relay.
+   Dec 13 23:03:33 runnervm5g69j java[4989]: [relay] loaded 4 players and 3 contact pairs from /opt/phonerelay/./relay-data/data.json
+   Dec 13 23:03:33 runnervm5g69j java[4989]: [relay] call audio/video on UDP port 25620
+   Dec 13 23:03:33 runnervm5g69j java[4989]: [relay] listening on port 25620 (online-mode=true)
+
+Phones connect to:   20.110.167.177:25620
+Still to do in Oracle Cloud: open port 25620 for TCP and UDP in the VCN Security List (see the guide).
+Commands:            phonerelay help
+Logs:                journalctl -u phonerelay -f
+---- help
+/phonerelay role add <player> <role>  - a tag next to their name on every phone
+/phonerelay discord <invite link>  - what the Discord app opens
+/phonerelay roles  - everyone's roles
+/phonerelay online  - who's connected right now
+/phonerelay users [search] [page]  - everyone who's used the relay
+/phonerelay whois <player>  - one person: last seen, contacts, posts, roles
+/phonerelay moveto <host:port>  - send every phone to a new relay (moving hosts)
+/phonerelay deletepost <post id>  - remove one Gram post
+/phonerelay clearposts <player>  - remove all of a player's Gram posts
+/phonerelay gramban <player>  - stop / allow a player posting on Gram
+---- roles (migrated)
+Notch: Content Creator
+jeb_: Mod Creator, Admin
+---- discord
+Discord app now opens https://discord.gg/test123
+Discord link: https://discord.gg/test123
+---- listening
+udp   UNCONN 0      0                       *:25620            *:*    users:(("java",pid=4989,fd=12))                        
+tcp   LISTEN 0      50                      *:25620            *:*    users:(("java",pid=4989,fd=13))                        
+tcp   LISTEN 0      8      [::ffff:127.0.0.1]:25621            *:*    users:(("java",pid=4989,fd=10))                        
+---- reinstall (update)
+Still to do in Oracle Cloud: open port 25620 for TCP and UDP in the VCN Security List (see the guide).
+Commands:            phonerelay help
+Logs:                journalctl -u phonerelay -f
+Notch: Content Creator
+jeb_: Mod Creator, Admin

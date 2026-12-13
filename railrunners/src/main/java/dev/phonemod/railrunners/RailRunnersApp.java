@@ -31,7 +31,7 @@ public final class RailRunnersApp extends App {
     public RailRunnersApp() {
         game = new Game(G.W * 3 / 2, G.H * 3 / 2, new Game.Sounds() {
             public void coin() { Phone.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f + (float) Math.random() * 0.2f, 0.35f); }
-            public void jump() { Phone.playSound(SoundEvents.WOOL_STEP, 1.4f, 0.5f); }
+            public void jump() { Phone.playSound(dev.phonemod.phone.Sounds.TAP, 0.7f, 0.5f); }
             public void crash() { Phone.playSound(SoundEvents.ANVIL_LAND, 1.2f, 0.5f); persist(); }
             public void stumble() { Phone.playSound(SoundEvents.SHIELD_BLOCK.value(), 1.0f, 0.5f); }
             public void key() { Phone.playSound(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.8f, 0.6f); }

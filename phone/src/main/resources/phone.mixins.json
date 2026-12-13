@@ -11,7 +11,8 @@
     "GuiRendererMixin",
     "HumanoidModelMixin",
     "ItemInHandRendererMixin",
-    "LevelRendererLightMixin"
+    "LevelRendererLightMixin",
+    "ScreenshotMixin"
   ],
   "injectors": {
     "defaultRequire": 1

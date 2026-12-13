@@ -335,7 +335,8 @@ final class Conn {
                this.relay.gram.handle(this, f);
                break;
             default:
-               Games.handle(this, f);
+               if (Snaps.handles(f.type())) this.relay.snaps.handle(this, f);
+               else Games.handle(this, f);
          }
       }
    }

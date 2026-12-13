@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.10.2";
+    public static final String VERSION = "1.15.0";
 
     public static final int PROTOCOL = 1;
 
@@ -30,6 +30,7 @@ public final class RelayServer {
     public final Store store;
     final Map<String, Conn> online = new ConcurrentHashMap<>();
     public Gram gram;
+    Snaps snaps;
     public Media media;
     /** callId -> call */
     final Map<String, Call> calls = new ConcurrentHashMap<>();
@@ -93,6 +94,7 @@ public final class RelayServer {
         store = new Store(base.resolve("relay-data").resolve("data.json"));
         media = new Media(this, base.resolve("relay-data"));
         gram = new Gram(this, base.resolve("relay-data"));
+        snaps = new Snaps(this, base.resolve("relay-data"));
     }
 
     public int port() { return Integer.parseInt(config.getProperty("port", "25590").trim()); }

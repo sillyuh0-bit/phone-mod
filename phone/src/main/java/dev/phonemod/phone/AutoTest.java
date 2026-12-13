@@ -363,6 +363,17 @@ public final class AutoTest {
         }, null, 20, 0);
         step(null, mc -> { Phone.get().back(); Phone.get().goHome(); Phone.get().open("camera"); }, null, 40, 0);
         step("138_camera_lens", mc -> {}, null, 10, 0);
+        // ---- Snapcraft (through the real relay; Bob opens the snap and snaps back) ----
+        step("140_snap_camera", mc -> { Phone.get().goHome(); Phone.get().open("snap"); }, null, 40, 0);
+        step(null, mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testSnap(), null, 30, 0);
+        step("141_snap_preview", mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testCaption("gg ez"), null, 15, 0);
+        step("142_snap_send", mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testSendTo(BOB, true), null, 15, 0);
+        step(null, mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testSendNow(), null, 100, 0);
+        step("143_snap_chat", mc -> { dev.phonemod.phone.net.SnapClient.refresh(); log("snap: " + dev.phonemod.phone.apps.SnapApp.INSTANCE.testState()); }, null, 30, 0);
+        step(null, mc -> { log("snap after refresh: " + dev.phonemod.phone.apps.SnapApp.INSTANCE.testState()); dev.phonemod.phone.apps.SnapApp.INSTANCE.testOpenFirst(); }, null, 40, 0);
+        step("144_snap_view", mc -> {}, null, 5, 0);
+        step("145_snap_stories", mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testShow("stories"), null, 30, 0);
+        step(null, mc -> { log("snap end: " + dev.phonemod.phone.apps.SnapApp.INSTANCE.testState()); dev.phonemod.phone.apps.SnapApp.INSTANCE.testShow("camera"); Phone.get().goHome(); }, null, 15, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);

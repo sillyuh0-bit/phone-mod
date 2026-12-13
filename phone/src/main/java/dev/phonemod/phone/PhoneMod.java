@@ -62,6 +62,7 @@ public final class PhoneMod implements ClientModInitializer {
         p.register(new dev.phonemod.phone.apps.NotesApp(), false);
         p.register(new dev.phonemod.phone.apps.MusicApp(), false);
         p.register(new dev.phonemod.phone.apps.GramApp(), false);
+        p.register(new dev.phonemod.phone.apps.SnapApp(), false);
         p.register(new dev.phonemod.phone.apps.VideosApp(), false);
 
         RelayClient.get().setListener(f -> { PhoneSeen.handle(f); dev.phonemod.phone.net.Nearby.handle(f); Net.handle(f); });

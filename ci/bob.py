@@ -80,6 +80,11 @@ def run():
             threading.Thread(target=stream, args=(o['callId'],), daemon=True).start()
         elif t == 'hangup':
             call['id'] = None
+        elif t == 's_new':
+            sn = o['snap']
+            # open it, then snap back (same picture) and put one on the story
+            later(1.0, lambda: send({'t': 's_open', 'id': sn['id']}))
+            later(1.6, lambda: send({'t': 's_send', 'to': [sn['from']], 'media': sn['media'], 'kind': sn['kind'], 'cap': 'snap back', 'secs': 5, 'story': True}))
 
 if __name__ == '__main__':
     main()

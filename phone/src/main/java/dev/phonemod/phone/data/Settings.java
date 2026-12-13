@@ -51,6 +51,8 @@ public final class Settings {
     public java.util.List<String> videoRecent = new java.util.ArrayList<>();
     /** Snapcraft: the streak with each friend last time we looked (to say when one grows or ends) */
     public java.util.Map<String, Integer> snapStreaks = new java.util.HashMap<>();
+    /** Music > Playlists: saved Spotify links ("kind\tid\ttitle\tcover file") */
+    public java.util.List<String> spotifyLinks = new java.util.ArrayList<>();
     /** favourite photos (file names) */
     public Set<String> favorites = new HashSet<>();
     /** most recently used emoji, newest first */
@@ -78,6 +80,7 @@ public final class Settings {
             if (instance.favorites == null) instance.favorites = new HashSet<>();
             if (instance.videoRecent == null) instance.videoRecent = new java.util.ArrayList<>();
             if (instance.snapStreaks == null) instance.snapStreaks = new java.util.HashMap<>();
+            if (instance.spotifyLinks == null) instance.spotifyLinks = new java.util.ArrayList<>();
             if (instance.recentEmoji == null) instance.recentEmoji = new java.util.ArrayList<>();
             if (instance.contactRingtones == null) instance.contactRingtones = new java.util.HashMap<>();
             if (instance.lockWidgets == null) instance.lockWidgets = new java.util.ArrayList<>();

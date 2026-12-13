@@ -21,8 +21,33 @@ public final class MusicApp extends BaseApp {
     private boolean nowOpen;
     private long nowAt;
     private boolean showAll;
+    /** the Playlists tab: saved Spotify playlists */
+    private boolean playlists, editLinks;
+    private final dev.phonemod.phone.ui.TextField linkField = new dev.phonemod.phone.ui.TextField("Paste a Spotify playlist link");
+    private float segShown;
+    private long addedNoteAt;
+    private String addedNote;
 
-    public MusicApp() { super("music", "Music"); }
+    public MusicApp() {
+        super("music", "Music");
+        linkField.maxLength = 300;
+        linkField.onSubmit = this::addLink;
+    }
+
+    @Override public boolean typing() { return linkField.focused; }
+
+    private void addLink(String text) {
+        if (text == null || text.isBlank()) return;
+        if (dev.phonemod.phone.media.SpotifyLinks.add(text.trim())) {
+            linkField.text = "";
+            linkField.focused = false;
+            addedNote = null;
+            Sounds.play(Sounds.TAP, 1.3f, 0.4f);
+        } else {
+            addedNote = "That's not a Spotify link. In Spotify: Share > Copy link.";
+            addedNoteAt = System.currentTimeMillis();
+        }
+    }
 
     @Override public String description() { return "Your music discs, and what's playing on your computer"; }
 
@@ -54,6 +79,22 @@ public final class MusicApp extends BaseApp {
         // what's playing on your computer (Spotify and so on), on top of the discs
         NowPlaying.wake();
         y = drawComputer(g, y);
+        if (playlists) { drawPlaylists(g, y); }
+        else {
+        // play / shuffle the discs
+        int pby = y;
+        int pbw = (G.W - 30) / 2;
+        g.round(12, pby, pbw, 16, 8, Theme.field());
+        g.center("▶  Play", 12 + pbw / 2f, pby + 4, PINK, 0.65f);
+        hit(12, Math.max(pby, viewTop), pbw, 16, () -> { if (!lib.isEmpty()) { MusicPlayer.shuffle = false; MusicPlayer.play(lib.get(0), lib); } });
+        g.round(18 + pbw, pby, pbw, 16, 8, Theme.field());
+        g.center("⇄  Shuffle", 18 + pbw + pbw / 2f, pby + 4, PINK, 0.65f);
+        hit(18 + pbw, Math.max(pby, viewTop), pbw, 16, () -> {
+            if (lib.isEmpty()) return;
+            MusicPlayer.shuffle = true;
+            MusicPlayer.play(lib.get((int) (Math.random() * lib.size())), lib);
+        });
+        y += 24;
         int listTop = y + (int) scroll;
         if (lib.isEmpty()) {
             g.center("No music discs", G.W / 2f, y + 18, Theme.text(), 0.8f);
@@ -76,31 +117,95 @@ public final class MusicApp extends BaseApp {
             y += 34;
         }
         contentHeight = listTop - viewTop + (lib.isEmpty() ? 70 : lib.size() * 34) + 8;
+        }
         g.unclip();
 
         g.fill(0, 0, G.W, viewTop, Theme.bg());
-        g.text("Library", 12, App.STATUS + 6, Theme.text(), 1.6f);
-        g.right(showAll ? "My Discs" : "All Songs", G.W - 12, App.STATUS + 10, PINK, 0.65f);
-        hit(G.W - 70, App.STATUS, 70, 20, () -> { showAll = !showAll; scroll = scrollTarget = 0; });
-        // shuffle all / play
+        g.text(playlists ? "Playlists" : "Library", 12, App.STATUS + 6, Theme.text(), 1.6f);
+        if (playlists) {
+            g.right(editLinks ? "Done" : "Edit", G.W - 12, App.STATUS + 10, SPOTIFY, 0.65f);
+            hit(G.W - 50, App.STATUS, 50, 20, () -> editLinks = !editLinks);
+        } else {
+            g.right(showAll ? "My Discs" : "All Songs", G.W - 12, App.STATUS + 10, PINK, 0.65f);
+            hit(G.W - 70, App.STATUS, 70, 20, () -> { showAll = !showAll; scroll = scrollTarget = 0; });
+        }
+        // Library | Playlists
         int by = App.STATUS + 30;
-        int bw = (G.W - 30) / 2;
-        g.round(12, by, bw, 16, 8, Theme.field());
-        g.center("▶  Play", 12 + bw / 2f, by + 4, PINK, 0.65f);
-        hit(12, by, bw, 16, () -> { if (!lib.isEmpty()) { MusicPlayer.shuffle = false; MusicPlayer.play(lib.get(0), lib); } });
-        g.round(18 + bw, by, bw, 16, 8, Theme.field());
-        g.center("⇄  Shuffle", 18 + bw + bw / 2f, by + 4, PINK, 0.65f);
-        hit(18 + bw, by, bw, 16, () -> {
-            if (lib.isEmpty()) return;
-            MusicPlayer.shuffle = true;
-            MusicPlayer.play(lib.get((int) (Math.random() * lib.size())), lib);
-        });
+        int sw = G.W - 24;
+        segShown += ((playlists ? 1f : 0f) - segShown) * 0.3f;
+        g.round(12, by, sw, 16, 8, Theme.field());
+        g.round(Math.round(13 + segShown * (sw / 2f - 1)), by + 1, sw / 2 - 1, 14, 7, Theme.dark() ? 0xFF48484A : 0xFFFFFFFF);
+        g.center("Library", 12 + sw / 4f, by + 4, Theme.text(), 0.6f);
+        g.center("Playlists", 12 + sw * 3 / 4f, by + 4, Theme.text(), 0.6f);
+        hit(12, by, sw / 2, 16, () -> { if (playlists) { playlists = false; scroll = scrollTarget = 0; linkField.focused = false; } });
+        hit(12 + sw / 2, by, sw / 2, 16, () -> { if (!playlists) { playlists = true; scroll = scrollTarget = 0; } });
         g.hline(0, viewTop - 1, G.W, Theme.line());
 
         if (mini) drawMini(g);
         float n = nowShown();
         if (n > 0.001f) drawNowPlaying(g, n);
     }
+
+    // ---------- saved Spotify playlists ----------
+
+    private void drawPlaylists(G g, int y) {
+        int top = y + (int) scroll;
+        // paste a link
+        g.round(10, y, G.W - 56, 18, 9, Theme.field());
+        linkField.render(g, 16, y, G.W - 66, 18, 0.55f);
+        g.round(G.W - 42, y + 1, 32, 16, 8, SPOTIFY);
+        g.center("Add", G.W - 26, y + 5, 0xFFFFFFFF, 0.55f);
+        hit(G.W - 44, Math.max(y, viewTop), 36, 18, () -> addLink(linkField.text));
+        y += 22;
+        if (addedNote != null && System.currentTimeMillis() - addedNoteAt < 5000) {
+            g.text(addedNote, 12, y, 0xFFFF453A, 0.45f);
+            y += 10;
+        }
+        if (dev.phonemod.phone.media.SpotifyLinks.adding > 0) {
+            g.text("Adding...", 12, y + 2, Theme.sub(), 0.55f);
+            y += 14;
+        }
+        List<dev.phonemod.phone.media.SpotifyLinks.Link> links = dev.phonemod.phone.media.SpotifyLinks.all();
+        if (links.isEmpty() && dev.phonemod.phone.media.SpotifyLinks.adding == 0) {
+            g.center("No playlists yet", G.W / 2f, y + 16, Theme.text(), 0.75f);
+            g.center("In Spotify, open a playlist: Share > Copy link.", G.W / 2f, y + 30, Theme.sub(), 0.5f);
+            g.center("Then paste it above (Ctrl+V) and press Add.", G.W / 2f, y + 39, Theme.sub(), 0.5f);
+            y += 56;
+        }
+        for (var l : links) {
+            if (visible(y, 40)) {
+                var cover = dev.phonemod.phone.media.SpotifyLinks.cover(l);
+                if (cover != null) g.roundCover(cover.id, 12, y + 3, 34, 34, cover.width(), cover.height(), 5, Theme.bg());
+                else {
+                    g.round(12, y + 3, 34, 34, 5, 0xFF1DB954);
+                    g.center("\u266B", 29, y + 14, 0xFFFFFFFF, 1.2f);
+                }
+                g.text(g.ellipsize(l.title().isEmpty() ? "Spotify " + l.kind() : l.title(), G.W - 110, 0.7f), 54, y + 10, Theme.text(), 0.7f);
+                String kind = Character.toUpperCase(l.kind().charAt(0)) + l.kind().substring(1);
+                g.text(kind + " · Spotify", 54, y + 22, Theme.sub(), 0.5f);
+                final var fl = l;
+                if (editLinks) {
+                    g.round(G.W - 58, y + 12, 46, 16, 8, 0xFFFF3B30);
+                    g.center("Remove", G.W - 35, y + 16, 0xFFFFFFFF, 0.5f);
+                    hit(G.W - 60, Math.max(y, viewTop), 50, 40, () -> dev.phonemod.phone.media.SpotifyLinks.remove(fl));
+                } else {
+                    g.circle(G.W - 22, y + 20, 9, SPOTIFY);
+                    playIcon(g, G.W - 21, y + 20, 4, 0xFF000000, true);
+                    hit(0, Math.max(y, viewTop), G.W, 40, () -> {
+                        dev.phonemod.phone.media.SpotifyLinks.open(fl);
+                        Sounds.play(Sounds.TAP, 1.2f, 0.35f);
+                        dev.phonemod.phone.Phone.get().notify("Music", "Opening " + (fl.title().isEmpty() ? "it" : fl.title()) + " in Spotify", null, "music", null);
+                    });
+                }
+                g.hline(54, y + 39, G.W - 54, Theme.line());
+            }
+            y += 40;
+        }
+        contentHeight = y + (int) scroll - viewTop + 10;
+    }
+
+    /** test hook */
+    public void testPlaylists(String link) { playlists = true; if (link != null) dev.phonemod.phone.media.SpotifyLinks.add(link); }
 
     // ---------- music playing on your computer ----------
 
@@ -263,6 +368,7 @@ public final class MusicApp extends BaseApp {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (playlists && !nowOpen) linkField.click(x, y);
         NowPlaying.Track t = NowPlaying.track();
         if (!nowOpen && t != null && t.canSeek() && t.durMs() > 0 && pcBarW > 0 && y > viewTop && Math.abs(y - pcBarY) < 7 && x >= pcBarX - 4 && x <= pcBarX + pcBarW + 4) {
             pcSeeking = true;
@@ -301,6 +407,12 @@ public final class MusicApp extends BaseApp {
         if (volDrag) { volDrag = false; Settings.get().save(); cancelPress(); return true; }
         return super.mouseReleased(x, y, button);
     }
+
+    @Override
+    public boolean keyPressed(int key, int mods) { return linkField.key(key, mods); }
+
+    @Override
+    public boolean charTyped(char c) { return linkField.chr(c); }
 
     private void setVol(double x) {
         Settings.get().volume = (float) Math.max(0, Math.min(1, (x - volX) / volW));

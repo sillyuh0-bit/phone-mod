@@ -24,12 +24,17 @@ public final class PhoneScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor g) {
         // no dimming or blur: you look at the phone over the world
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        // 26.4: the mouse and frame time aren't passed in any more
+        var win = minecraft.getWindow();
+        int mouseX = (int) minecraft.mouseHandler.getScaledXPos(win), mouseY = (int) minecraft.mouseHandler.getScaledYPos(win);
+        var dt = dev.phonemod.phone.render.PhoneScreenTexture.delta;
+        float partialTick = dt == null ? 1f : dt.getGameTimeDeltaPartialTick(false);
         if (minecraft.level == null) {
             // no world (menus): there's no hand to hold it, so show the screen flat in the middle
             float k = height * 0.9f / G.H;
@@ -50,7 +55,7 @@ public final class PhoneScreen extends Screen {
         if (dev.phonemod.phone.data.Settings.get().secondCursor) {
             double ms = minecraft.getWindow().getGuiScale();
             float size = (float) (22 / ms);
-            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dev.phonemod.phone.Ids.of("textures/ui/cursor.png"),
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, dev.phonemod.phone.Ids.of("textures/ui/cursor.png"),
                 mouseX, mouseY, 0, 0, Math.max(4, Math.round(size)), Math.max(4, Math.round(size)), 64, 64, 64, 64);
         }
     }

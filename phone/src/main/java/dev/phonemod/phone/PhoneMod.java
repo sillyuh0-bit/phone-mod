@@ -72,10 +72,10 @@ public final class PhoneMod implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> RelayClient.get().start());
         ClientTickEvents.END_CLIENT_TICK.register(PhoneMod::tick);
 
-        HudElementRegistry.addLast(Ids.of("phone"), PhoneMod::renderHud);
+        HudElementRegistry.addLast(Ids.of("phone"), g -> renderHud(g, dev.phonemod.phone.render.PhoneScreenTexture.delta));
         // no crosshair over the phone while you're using it with the mouse
-        HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, old -> (g, d) -> {
-            if (!(Minecraft.getInstance().gui.screen() instanceof dev.phonemod.phone.ui.PhoneScreen)) old.extractRenderState(g, d);
+        HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, old -> g -> {
+            if (!(Minecraft.getInstance().gui.screen() instanceof dev.phonemod.phone.ui.PhoneScreen)) old.extractRenderState(g);
         });
         AutoTest.init();
 
@@ -159,10 +159,10 @@ public final class PhoneMod implements ClientModInitializer {
         // looking at yourself in third person with your phone out: the view darkens around the edges
         net.minecraft.client.Minecraft mcv = net.minecraft.client.Minecraft.getInstance();
         if (phone.mode() != Phone.Mode.AWAY && !mcv.options.getCameraType().isFirstPerson()) {
-            g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, Ids.of("textures/ui/vignette.png"), 0, 0, 0, 0,
+            g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, Ids.of("textures/ui/vignette.png"), 0, 0, 0, 0,
                 g.guiWidth(), g.guiHeight(), 256, 256, 256, 256);
         }
-        if (PhoneHand.overlay()) PhoneHand.renderFlat(g, delta.getGameTimeDeltaPartialTick(false));
+        if (PhoneHand.overlay()) PhoneHand.renderFlat(g, delta == null ? 1f : delta.getGameTimeDeltaPartialTick(false));
         if (phone.mode() == Phone.Mode.AWAY) PhoneRenderer.renderHudBanners(g);
         incomingCallHud(g, g.guiWidth());
     }

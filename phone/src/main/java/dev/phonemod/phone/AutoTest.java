@@ -490,7 +490,7 @@ public final class AutoTest {
             if (child instanceof net.minecraft.client.gui.components.AbstractButton b
                 && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
                 && t.getKey().equals(key)) {
-                b.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
+                b.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0, false));
                 log("pressed " + key);
                 return;
             }

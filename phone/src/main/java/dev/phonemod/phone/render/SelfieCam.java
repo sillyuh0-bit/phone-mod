@@ -129,7 +129,7 @@ public final class SelfieCam {
             var pose = player.getPose();
             boolean flat = player.isFallFlying() || pose == net.minecraft.world.entity.Pose.SWIMMING;
             // standing: the phone is held level in your outstretched hand; lying flat: it follows your view
-            float pitch = flat ? Mth.clamp(player.getViewXRot(pt), -50f, 50f) : 0f;
+            float pitch = flat ? Math.clamp(player.getViewXRot(pt), -50f, 50f) : 0f;
             double pr = Math.toRadians(pitch);
             Vec3 fwd = new Vec3(-Math.sin(r) * Math.cos(pr), -Math.sin(pr), Math.cos(r) * Math.cos(pr));
             Vec3 up = left.cross(fwd).normalize().scale(-1);
@@ -155,7 +155,7 @@ public final class SelfieCam {
             float camPitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.sqrt(aim.x * aim.x + aim.z * aim.z)));
 
             acc.phone$setPosition(pos);
-            acc.phone$setRotation(camYaw, Mth.clamp(camPitch, -89f, 89f));
+            acc.phone$setRotation(camYaw, Math.clamp(camPitch, -89f, 89f));
             acc.phone$setDetached(true);
             // FaceTime always uses the wide (.7x) front lens, like the iPhone
             passFov = SelfieView.call && !SelfieView.camera ? 110f : FOV;

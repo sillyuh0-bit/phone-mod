@@ -18,7 +18,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.fog.FogRenderer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
@@ -125,8 +124,8 @@ public final class SelfieView {
             if (rs instanceof LivingEntityRenderState l) {
                 float headYaw = Mth.wrapDegrees(player.getYHeadRot() - player.yBodyRot);
                 l.bodyRot = 180f + side * (TURN + sway);
-                l.yRot = -side * (TURN + sway) * 0.8f + Mth.clamp(-headYaw * 0.3f, -12f, 12f);
-                l.xRot = Mth.clamp(player.getXRot() * 0.25f, -10f, 10f) - 6f;
+                l.yRot = -side * (TURN + sway) * 0.8f + Math.clamp(-headYaw * 0.3f, -12f, 12f);
+                l.xRot = Math.clamp(player.getXRot() * 0.25f, -10f, 10f) - 6f;
                 l.boundingBoxWidth /= l.scale;
                 l.boundingBoxHeight /= l.scale;
                 l.scale = 1f;
@@ -156,24 +155,20 @@ public final class SelfieView {
         target = new TextureTarget("Phone selfie", w, h, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
         if (tex == null) {
             tex = new Tex();
-            Minecraft.getInstance().getTextureManager().register(ID, tex);
+            tex.register(ID);
         }
         tex.point(target);
     }
 
     /** shows the selfie target's colour texture under {@link #ID} */
-    private static final class Tex extends AbstractTexture {
-        void point(RenderTarget t) {
-            texture = t.getColorTexture();
-            textureView = t.getColorTextureView();
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        }
+    private static final class Tex {
+        private final dev.phonemod.phone.media.TexHandle handle = new dev.phonemod.phone.media.TexHandle();
 
-        @Override
-        public void close() {
-            // the render target owns the texture
-            texture = null;
-            textureView = null;
+        void register(net.minecraft.resources.Identifier id) { handle.register(id); }
+
+        void point(RenderTarget t) {
+            handle.view = t.getColorTextureView();
+            handle.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         }
     }
 }

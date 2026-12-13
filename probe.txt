@@ -1,9 +1,0 @@
-net.minecraft.client.renderer.texture.TextureProvider$IntermediaryResources
-code:net.minecraft.client.renderer.texture.ExternalTextureProvider
-net.minecraft.client.renderer.texture.TextureResources
-com.mojang.blaze3d.systems.SamplerCache
-net.minecraft.client.Screenshot
-net.minecraft.client.input.MouseButtonEvent
-net.minecraft.client.MouseHandler
-net.minecraft.client.renderer.entity.state.EntityRenderState
-net.minecraft.client.renderer.SubmitNodeCollector$CustomGeometryRenderer

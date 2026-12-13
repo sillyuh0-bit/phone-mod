@@ -26,6 +26,9 @@ public final class FastGrab {
     }
 
     private static final class Slot {
+        com.mojang.renderpearl.api.commands.GpuFence fence;
+        int w, h;
+        Consumer<Pic> sink;
         GpuBuffer buffer;
         long size;
         volatile boolean busy;
@@ -41,6 +44,7 @@ public final class FastGrab {
      * same user's previous read is still going. Render thread only.
      */
     public static boolean grab(String user, RenderTarget target, Consumer<Pic> sink) {
+        poll();
         Slot slot = SLOTS.computeIfAbsent(user, k -> new Slot());
         if (slot.busy) return false;
         GpuTexture tex = target.getColorTexture();
@@ -57,32 +61,51 @@ public final class FastGrab {
             slot.busy = true;
             GpuBuffer buf = slot.buffer;
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
-            enc.copyTextureToBuffer(tex, buf, 0L, () -> {
-                int[] px = slot.pixels;
-                if (px == null || px.length != w * h) px = new int[w * h];
-                try (com.mojang.renderpearl.api.buffers.GpuBufferSlice.MappedView view = buf.map(true, false)) {
-                    view.data().asIntBuffer().get(px, 0, w * h);
-                } catch (Throwable t) {
-                    slot.busy = false;
-                    return;
-                }
-                slot.pixels = null; // the worker owns it until it's done
-                final int[] mine = px;
-                Images.WORKER.submit(() -> {
-                    try {
-                        sink.accept(new Pic(mine, w, h));
-                    } catch (Throwable t) {
-                        System.err.println("[phone] capture failed: " + t);
-                    } finally {
-                        slot.pixels = mine;
-                        slot.busy = false;
-                    }
-                });
-            }, 0);
+            enc.copyTextureToBuffer(tex, buf, 0L, 0);
+            // 26.4: no callback any more; a fence says when the copy is done (checked every frame in poll)
+            slot.fence = enc.createFence();
+            slot.w = w;
+            slot.h = h;
+            slot.sink = sink;
             return true;
         } catch (Throwable t) {
             slot.busy = false;
             return false;
+        }
+    }
+
+    /** finishes the reads whose copies are done (render thread, every frame) */
+    public static void poll() {
+        for (Slot slot : SLOTS.values()) {
+            var fence = slot.fence;
+            if (fence == null) continue;
+            boolean done;
+            try { done = fence.awaitCompletion(0L); } catch (Throwable t) { done = true; }
+            if (!done) continue;
+            try { fence.close(); } catch (Throwable ignored) {}
+            slot.fence = null;
+            int w = slot.w, h = slot.h;
+            Consumer<Pic> sink = slot.sink;
+            int[] px = slot.pixels;
+            if (px == null || px.length != w * h) px = new int[w * h];
+            try (com.mojang.renderpearl.api.buffers.GpuBufferSlice.MappedView view = slot.buffer.map(true, false)) {
+                view.data().asIntBuffer().get(px, 0, w * h);
+            } catch (Throwable t) {
+                slot.busy = false;
+                continue;
+            }
+            slot.pixels = null; // the worker owns it until it's done
+            final int[] mine = px;
+            Images.WORKER.submit(() -> {
+                try {
+                    sink.accept(new Pic(mine, w, h));
+                } catch (Throwable t) {
+                    System.err.println("[phone] capture failed: " + t);
+                } finally {
+                    slot.pixels = mine;
+                    slot.busy = false;
+                }
+            });
         }
     }
 }

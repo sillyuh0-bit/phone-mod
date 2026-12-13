@@ -19,11 +19,13 @@ public abstract class GameRendererMixin {
     @Inject(method = "extract(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At("HEAD"))
     private void phone$keepDelta(DeltaTracker delta, boolean renderLevel, CallbackInfo ci) {
         phone$delta = delta;
+        PhoneScreenTexture.delta = delta;
     }
 
     @Inject(method = "render()V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"))
     private void phone$drawScreen(CallbackInfo ci) {
+        dev.phonemod.phone.media.FastGrab.poll();
         if (phone$delta != null) PhoneScreenTexture.update((GameRenderer) (Object) this, phone$delta);
     }
 

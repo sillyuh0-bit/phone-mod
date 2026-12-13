@@ -42,7 +42,7 @@ public final class Sounds {
         volume *= Math.max(0f, Math.min(1f, Settings.get().volume));
         if (volume <= 0.01f) return null;
         try {
-            var inst = SimpleSoundInstance.forUI(s, pitch, volume);
+            var inst = SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(s), pitch, volume);
             Minecraft.getInstance().getSoundManager().play(inst);
             // people nearby hear your phone too (but never your calls)
             if (s == NOTIFY || s == SEND || s == SHUTTER || s == LOCK || s == UNLOCK || s == BEEP || s == SPARKLE)
@@ -55,7 +55,7 @@ public final class Sounds {
 
     /** stands in for a custom ringtone (played outside Minecraft's sound system) */
     public static final net.minecraft.client.resources.sounds.SoundInstance CUSTOM =
-        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(RINGTONE, 1f);
+        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(RINGTONE), 1f, 1f);
 
     /** plays one of your own ringtones (see CustomTones); stop it with {@link #stop} */
     public static net.minecraft.client.resources.sounds.SoundInstance startCustom(String id, float volume) {

@@ -17,7 +17,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogRenderer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -25,7 +24,12 @@ import net.minecraft.resources.Identifier;
  * game's own GUI renderer into the corner of the main framebuffer, copied into this texture, and the
  * framebuffer is cleared again so the world draws as normal. The 3D phone in your hand shows this texture.
  */
-public final class PhoneScreenTexture extends AbstractTexture {
+public final class PhoneScreenTexture {
+    private com.mojang.renderpearl.api.textures.GpuTexture texture;
+    private com.mojang.renderpearl.api.textures.GpuTextureView textureView;
+    private final dev.phonemod.phone.media.TexHandle handle = new dev.phonemod.phone.media.TexHandle();
+    /** the frame's timing (26.4's screens don't get it) */
+    public static volatile DeltaTracker delta;
     public static final Identifier ID = Ids.of("dyn/phone_screen");
     private static PhoneScreenTexture instance;
     /** true when the copied image is upside down (OpenGL keeps rows bottom-up) */
@@ -37,7 +41,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     public static PhoneScreenTexture get() {
         if (instance == null) {
             instance = new PhoneScreenTexture();
-            Minecraft.getInstance().getTextureManager().register(ID, instance);
+            instance.handle.register(ID);
         }
         return instance;
     }
@@ -65,7 +69,8 @@ public final class PhoneScreenTexture extends AbstractTexture {
             texture = device.createTexture(() -> "Phone screen", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
                 GpuFormat.RGBA8_UNORM, nw, nh, 1, 1);
             textureView = device.createTextureView(texture);
-            sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            handle.view = textureView;
+            handle.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             w = nw;
             h = nh;
         }

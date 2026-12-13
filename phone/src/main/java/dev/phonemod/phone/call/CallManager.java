@@ -22,9 +22,6 @@ import java.util.UUID;
 public final class CallManager {
     public enum State { IDLE, OUTGOING, INCOMING, ACTIVE, ENDED }
 
-    private static final CallManager INSTANCE = new CallManager();
-    public static CallManager get() { return INSTANCE; }
-
     /** what we send, by the FaceTime Video setting: size, frames a second, bytes a second, JPEG quality range */
     private record Profile(int w, int h, int fps, int budget, float minQ, float maxQ) {}
     private static final Profile[] PROFILES = {
@@ -32,6 +29,9 @@ public final class CallManager {
         new Profile(432, 768, 24, 430_000, 0.42f, 0.86f),  // standard
         new Profile(540, 960, 24, 820_000, 0.5f, 0.93f),   // HD: only over UDP, where a big picture can't hold up voice
     };
+    private static final CallManager INSTANCE = new CallManager();
+    public static CallManager get() { return INSTANCE; }
+
     private volatile Profile profile = PROFILES[1];
     private float jpegQ = 0.72f;
     private double videoTokens;

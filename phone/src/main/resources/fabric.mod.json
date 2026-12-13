@@ -27,6 +27,7 @@
     "minecraft": "~1.21.11"
   },
   "suggests": {
-    "voicechat": "*"
+    "voicechat": "*",
+    "rinku": "*"
   }
 }

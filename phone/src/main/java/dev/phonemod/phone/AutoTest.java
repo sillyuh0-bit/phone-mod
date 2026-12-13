@@ -363,6 +363,9 @@ public final class AutoTest {
         }, null, 20, 0);
         step(null, mc -> { Phone.get().back(); Phone.get().goHome(); Phone.get().open("camera"); }, null, 40, 0);
         step("138_camera_lens", mc -> {}, null, 10, 0);
+        step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
+        step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
+        step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);
         step(null, mc -> Phone.get().goHome(), null, 10, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);

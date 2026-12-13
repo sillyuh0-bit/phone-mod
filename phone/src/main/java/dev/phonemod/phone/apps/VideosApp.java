@@ -274,7 +274,10 @@ public final class VideosApp extends BaseApp {
         } else pausedAway = false;
         // sound on: mobile sites start videos muted; the phone's volume sets how loud
         if (here && p.visible() && browsing && ++soundTicks % 10 == 0) {
-            float v = Math.max(0f, Math.min(1f, Settings.get().volume));
+            float phoneVol = Math.max(0f, Math.min(1f, Settings.get().volume));
+            web.volume(phoneVol * Minecraft.getInstance().options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER));
+            // sound through the phone: the page plays at full and the phone sets the volume
+            float v = web.ownSound() ? 1f : phoneVol;
             // unmute each video once (not every tick: fighting the site's own mute made sound cut in and out),
             // and only touch the volume when the phone's volume changes. YouTube goes through its own player.
             web.js("(function(v){try{var p=document.getElementById('movie_player');"

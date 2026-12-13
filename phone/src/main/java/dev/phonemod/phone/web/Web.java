@@ -30,6 +30,9 @@ public final class Web {
         void key(int key, int modifiers);
         void type(char c);
         void close();
+        /** true when the page's sound comes through the phone (so the phone sets its volume) */
+        boolean ownSound();
+        void volume(float v);
     }
 
     public static final String MOD_ID = "rinku";

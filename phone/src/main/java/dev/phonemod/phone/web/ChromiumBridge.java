@@ -16,11 +16,17 @@ final class ChromiumBridge implements Web.Engine {
     private Object browser;
     private int w = 1, h = 1;
     private boolean broken;
+    private final Method getClient;
+    private boolean soundTried, ownSound;
+    private final WebAudio audio = new WebAudio();
 
     ChromiumBridge(String mainClass, String browserClass) throws ReflectiveOperationException {
         Class<?> m = Class.forName(mainClass);
         Class<?> b = Class.forName(browserClass);
         isInitialized = m.getMethod("isInitialized");
+        Method gc = null;
+        try { gc = m.getMethod("getClient"); } catch (NoSuchMethodException ignored) {}
+        getClient = gc;
         createBrowser = m.getMethod("createBrowser", String.class, boolean.class, int.class, int.class);
         loadURL = b.getMethod("loadURL", String.class);
         setFocus = b.getMethod("setFocus", boolean.class);
@@ -72,6 +78,7 @@ final class ChromiumBridge implements Web.Engine {
         if (!ready()) return;
         if (browser == null) {
             try {
+                hookSound();
                 browser = createBrowser.invoke(null, url, false, w, h);
             } catch (Throwable t) {
                 System.err.println("[phone] couldn't open the browser: " + t);
@@ -143,5 +150,73 @@ final class ChromiumBridge implements Web.Engine {
     public void close() {
         call(close);
         browser = null;
+        audio.stop();
     }
+
+    @Override public boolean ownSound() { return ownSound; }
+
+    @Override public void volume(float v) { WebAudio.volume = Math.max(0f, Math.min(1f, v)); }
+
+    // ---------- sound: Chromium hands us the audio instead of opening the speakers itself ----------
+
+    private void hookSound() {
+        if (soundTried || getClient == null) return;
+        soundTried = true;
+        try {
+            Object client = getClient.invoke(null);
+            Class<?> handler = Class.forName("org.cef.handler.CefAudioHandler");
+            Method add = client.getClass().getMethod("addAudioHandler", handler);
+            Class<?> layoutCls = Class.forName("org.cef.misc.CefChannelLayout");
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            Object stereo = Enum.valueOf((Class) layoutCls, "CEF_CHANNEL_LAYOUT_STEREO");
+            Class<?> params = Class.forName("org.cef.misc.CefAudioParameters");
+            Method setLayout = params.getMethod("setChannelLayout", layoutCls);
+            Method getRate = params.getMethod("getSampleRate");
+            Class<?> dp = Class.forName("org.cef.misc.DataPointer");
+            Method getData = dp.getMethod("getData", int.class);
+            Method getFloat = dp.getMethod("getFloat", int.class);
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(handler.getClassLoader(), new Class<?>[]{handler}, (self, m, args) -> {
+                switch (m.getName()) {
+                    case "getAudioParameters" -> {
+                        if (!ours(args[0])) return false;
+                        try { setLayout.invoke(args[1], stereo); } catch (Throwable ignored) {}
+                        return true;
+                    }
+                    case "onAudioStreamStarted" -> {
+                        if (ours(args[0])) audio.start((Integer) getRate.invoke(args[1]));
+                        return null;
+                    }
+                    case "onAudioStreamPacket" -> {
+                        if (!ours(args[0])) return null;
+                        int frames = (Integer) args[2];
+                        float[][] ch = new float[2][frames];
+                        for (int c = 0; c < 2; c++) {
+                            Object chan = getData.invoke(args[1], c);
+                            for (int i = 0; i < frames; i++) ch[c][i] = (Float) getFloat.invoke(chan, i);
+                        }
+                        audio.packet(ch, frames);
+                        return null;
+                    }
+                    case "onAudioStreamStopped" -> {
+                        if (ours(args[0])) audio.stop();
+                        return null;
+                    }
+                    case "onAudioStreamError" -> {
+                        if (ours(args[0])) System.err.println("[phone] video sound error: " + args[1]);
+                        return null;
+                    }
+                    case "hashCode" -> { return System.identityHashCode(self); }
+                    case "equals" -> { return self == args[0]; }
+                    case "toString" -> { return "NoxPhoneVideoSound"; }
+                    default -> { return null; }
+                }
+            });
+            add.invoke(client, proxy);
+            ownSound = true;
+        } catch (Throwable t) {
+            System.err.println("[phone] video sound stays with the browser: " + t);
+        }
+    }
+
+    private boolean ours(Object b) { return b != null && b == browser; }
 }

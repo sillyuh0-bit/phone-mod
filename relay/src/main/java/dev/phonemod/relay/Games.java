@@ -184,7 +184,7 @@ public final class Games {
                break;
             }
          case "rr_top":
-            ArrayList var6;
+            ArrayList<Entry<String, Games.Run>> var6;
             synchronized (Games.class) {
                var6 = new ArrayList<>(best.entrySet());
             }
@@ -252,12 +252,12 @@ public final class Games {
    private static synchronized void loadRatings() {
       try {
          if (Files.exists(ratingFile)) {
-            Map var0 = (Map)GSON.fromJson(
+            Map<String, Map<String, Games.Rating>> var0 = GSON.fromJson(
                Files.readString(ratingFile, StandardCharsets.UTF_8), (new TypeToken<Map<String, Map<String, Games.Rating>>>() {}).getType()
             );
             if (var0 != null) {
                ratings = new HashMap<>();
-               var0.forEach((var0x, var1x) -> ratings.put(var0x, new HashMap<>((Map<? extends String, ? extends Games.Rating>)var1x)));
+               var0.forEach((var0x, var1x) -> ratings.put(var0x, new HashMap<>(var1x)));
             }
          }
       } catch (Exception var1) {
@@ -286,10 +286,10 @@ public final class Games {
    }
 
    private static void submitScore(String var0, String var1, String var2, String var3, long var4, boolean var6, int var7) {
-      Map var8 = scores.computeIfAbsent(var0, var0x -> new HashMap<>());
+      Map<String, Map<String, Games.Score>> var8 = scores.computeIfAbsent(var0, var0x -> new HashMap<>());
       if (var8.size() < 200 || var8.containsKey(var1)) {
-         Map var9 = var8.computeIfAbsent(var1, var0x -> new HashMap());
-         Games.Score var10 = (Games.Score)var9.get(var2);
+         Map<String, Games.Score> var9 = var8.computeIfAbsent(var1, var0x -> new HashMap<>());
+         Games.Score var10 = var9.get(var2);
          boolean var11 = var10 != null ? var10.lower : var6;
          if (var10 == null || (var11 ? var10.value > var4 : var10.value < var4)) {
             Games.Score var12 = new Games.Score();
@@ -309,8 +309,8 @@ public final class Games {
    private static JsonObject topScores(Games.Lobby var0, String var1, String var2, String var3) {
       JsonObject var4 = var0.msg("top");
       var4.addProperty("board", var2);
-      ArrayList var5 = new ArrayList<>(scores.getOrDefault(var1, Map.of()).getOrDefault(var2, Map.of()).entrySet());
-      boolean var6 = var5.isEmpty() || ((Games.Score)((Entry)var5.get(0)).getValue()).lower;
+      ArrayList<Entry<String, Games.Score>> var5 = new ArrayList<>(scores.getOrDefault(var1, Map.of()).getOrDefault(var2, Map.of()).entrySet());
+      boolean var6 = var5.isEmpty() || var5.get(0).getValue().lower;
       var5.sort(
          (var1x, var2x) -> var6
             ? Long.compare(((Games.Score)var1x.getValue()).value, ((Games.Score)var2x.getValue()).value)
@@ -344,14 +344,14 @@ public final class Games {
    private static synchronized void loadScores() {
       try {
          if (Files.exists(scoreFile)) {
-            Map var0 = (Map)GSON.fromJson(
+            Map<String, Map<String, Map<String, Games.Score>>> var0 = GSON.fromJson(
                Files.readString(scoreFile, StandardCharsets.UTF_8), (new TypeToken<Map<String, Map<String, Map<String, Games.Score>>>>() {}).getType()
             );
             if (var0 != null) {
                scores = new HashMap<>();
                var0.forEach((var0x, var1x) -> {
-                  HashMap var2 = new HashMap();
-                  var1x.forEach((var1xx, var2x) -> var2.put(var1xx, new HashMap(var2x)));
+                  HashMap<String, Map<String, Games.Score>> var2 = new HashMap<>();
+                  var1x.forEach((var1xx, var2x) -> var2.put(var1xx, new HashMap<>(var2x)));
                   scores.put(var0x, var2);
                });
             }
@@ -854,7 +854,7 @@ public final class Games {
                var7.addProperty("rating", var8.r);
                var7.addProperty("wins", var8.w);
                var7.addProperty("losses", var8.l);
-               ArrayList var9 = new ArrayList<>(Games.ratings.getOrDefault(this.game, Map.of()).entrySet());
+               ArrayList<Entry<String, Games.Rating>> var9 = new ArrayList<>(Games.ratings.getOrDefault(this.game, Map.of()).entrySet());
                var9.removeIf(var0 -> ((Games.Rating)var0.getValue()).w + ((Games.Rating)var0.getValue()).l == 0);
                var9.sort((var0, var1x) -> Integer.compare(((Games.Rating)var1x.getValue()).r, ((Games.Rating)var0.getValue()).r));
                JsonArray var10 = new JsonArray();

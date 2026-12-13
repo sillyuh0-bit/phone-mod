@@ -29,6 +29,12 @@ public final class SnapClient {
     /** the newest snap I sent to each friend */
     public static final Map<String, Sent> sent = new HashMap<>();
     public static final Map<String, Integer> streaks = new HashMap<>();
+    /** when each streak's 24 hours run out (System.currentTimeMillis) */
+    public static final Map<String, Long> streakEnds = new HashMap<>();
+    /** a streak shows from this many days, like Snapchat */
+    public static final int SHOW_FROM = 3;
+    private static final long HOURGLASS = 4 * 3600_000L;
+    private static final Set<String> warned = new HashSet<>();
     public static final List<Story> stories = new ArrayList<>();
     /** when each friend last did something (for ordering the chat list) */
     public static final Map<String, Long> activity = new HashMap<>();
@@ -64,7 +70,13 @@ public final class SnapClient {
                 }
                 streaks.clear();
                 for (var e : j.getAsJsonObject("streaks").entrySet()) streaks.put(e.getKey(), e.getValue().getAsInt());
+                streakEnds.clear();
+                if (j.has("streakLeft")) {
+                    long now = System.currentTimeMillis();
+                    for (var e : j.getAsJsonObject("streakLeft").entrySet()) streakEnds.put(e.getKey(), now + e.getValue().getAsLong());
+                }
                 loaded = true;
+                streakNews();
             }
             case "s_stories" -> {
                 stories.clear();
@@ -85,6 +97,7 @@ public final class SnapClient {
                 inbox.add(s);
                 activity.merge(s.from(), s.ts(), Math::max);
                 if (j.has("streak")) streaks.put(s.from(), j.get("streak").getAsInt());
+                if (j.has("left")) streakEnds.put(s.from(), System.currentTimeMillis() + j.get("left").getAsLong());
                 MediaClient.get(s.media()); // start downloading so it opens right away
                 Phone.get().notify(s.name(), "sent you a Snap", uuidOf(s.from()), "snap", () -> Phone.get().open("snap"));
             }
@@ -106,6 +119,41 @@ public final class SnapClient {
             }
             default -> {}
         }
+    }
+
+    /** the hourglass: the streak ends within 4 hours unless someone snaps */
+    public static boolean hourglass(String uuid) {
+        int n = streaks.getOrDefault(uuid, 0);
+        Long end = streakEnds.get(uuid);
+        return n >= SHOW_FROM && end != null && end - System.currentTimeMillis() < HOURGLASS;
+    }
+
+    private static String nameOf(String uuid) {
+        var p = dev.phonemod.phone.data.PhoneData.get().contacts.get(uuid);
+        return p == null ? "a friend" : p.name;
+    }
+
+    /** streak milestones, a streak about to end, and one that ended: like Snapchat's alerts */
+    private static void streakNews() {
+        var known = dev.phonemod.phone.data.Settings.get().snapStreaks;
+        boolean changed = false;
+        Set<String> all = new HashSet<>(known.keySet());
+        all.addAll(streaks.keySet());
+        for (String u : all) {
+            int was = known.getOrDefault(u, 0), now = streaks.getOrDefault(u, 0);
+            if (was == now) {
+                if (hourglass(u) && warned.add(u + ":" + streakEnds.get(u) / 600_000L))
+                    Phone.get().notify("Snapcraft", "Your Snapstreak with " + nameOf(u) + " is about to end! Snap them now", uuidOf(u), "snap", null);
+                continue;
+            }
+            if (now > was && now >= SHOW_FROM && (was < SHOW_FROM || now == 10 || now == 50 || now == 100 || now == 365 || now % 100 == 0))
+                Phone.get().notify("Snapcraft", now + " day Snapstreak with " + nameOf(u) + "!", uuidOf(u), "snap", null);
+            if (now == 0 && was >= SHOW_FROM)
+                Phone.get().notify("Snapcraft", "Your " + was + " day Snapstreak with " + nameOf(u) + " ended", uuidOf(u), "snap", null);
+            if (now == 0) known.remove(u); else known.put(u, now);
+            changed = true;
+        }
+        if (changed) dev.phonemod.phone.data.Settings.get().save();
     }
 
     private static UUID uuidOf(String s) {

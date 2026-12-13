@@ -331,14 +331,34 @@ public final class SnapApp extends BaseApp {
         }
     }
 
+    /** "12🔥", plus 💯 at 100 and ⌛ when it's about to end (shows from 3 days, like Snapchat) */
     private void streakTag(G g, String uuid, int rightX, int y, boolean light) {
         int n = SnapClient.streaks.getOrDefault(uuid, 0);
-        if (n <= 0) return;
+        if (n < SnapClient.SHOW_FROM) return;
+        int x = rightX;
+        if (SnapClient.hourglass(uuid)) { x -= 9; hourglass(g, x, y - 1); }
+        if (n == 100) {
+            var hundred = Emoji.get(0x1F4AF);
+            if (hundred != null) { x -= 11; Emoji.draw(g, hundred, x, y - 2, 10); }
+        }
+        var fire = Emoji.get(0x1F525);
+        if (fire != null) { x -= 11; Emoji.draw(g, fire, x, y - 2, 10); }
         String s = String.valueOf(n);
         float w = g.width(s, 0.6f);
-        g.text(s, rightX - w - 11, y, light ? 0xFFFFFFFF : 0xFF000000, 0.6f);
-        var fire = Emoji.get(0x1F525);
-        if (fire != null) Emoji.draw(g, fire, rightX - 10, y - 2, 10);
+        g.text(s, x - w - 1, y, light ? 0xFFFFFFFF : 0xFF000000, 0.6f);
+    }
+
+    /** a little hourglass (the emoji set doesn't have one) */
+    private static void hourglass(G g, int x, int y) {
+        int frame = 0xFF8A5A2B, sand = 0xFFF5B83D;
+        g.fill(x, y, 7, 1, frame);
+        g.fill(x, y + 9, 7, 1, frame);
+        for (int i = 0; i < 4; i++) {
+            int w = 5 - i * 2 + (i == 3 ? 1 : 0);
+            if (w > 0) g.fill(x + 1 + i, y + 1 + i, Math.max(1, w), 1, i < 2 ? 0xFFDDDDDD : sand);
+            if (w > 0) g.fill(x + 1 + i, y + 8 - i, Math.max(1, w), 1, sand);
+        }
+        g.fill(x + 3, y + 4, 1, 2, sand);
     }
 
     private void drawChat(G g) {

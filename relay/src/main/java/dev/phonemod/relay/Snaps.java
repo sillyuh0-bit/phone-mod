@@ -38,11 +38,20 @@ public final class Snaps {
         public Set<String> seen = new HashSet<>();
     }
 
+    /**
+     * Like Snapchat: you both have to snap each other within every 24 hours. Each new day of that
+     * adds one; miss a window and it's gone.
+     */
     public static final class Streak {
         public int count;
+        /** when each side last sent a snap; when the last back-and-forth completed; when it last went up */
+        public long aTs, bTs, doneTs, incTs;
+        // from 1.15.0 (day based), read once to carry streaks over
         public long day, lastComplete = -10;
         public boolean aSent, bSent;
     }
+
+    private static final long WINDOW = 24 * 3600_000L, NEXT_DAY = 20 * 3600_000L;
 
     public static final class Data {
         /** recipient -> snaps waiting to be opened */
@@ -148,6 +157,7 @@ public final class Snaps {
                 JsonObject n = Conn.msg("s_new");
                 n.add("snap", GSON.toJsonTree(s));
                 n.addProperty("streak", streak(c.uuid, to));
+                n.addProperty("left", streakLeft(c.uuid, to));
                 relay.send(to, n, null);
                 delivered++;
             }
@@ -223,12 +233,16 @@ public final class Snaps {
         for (Sent st : mine) last.put(st.to, st);
         for (Sent st : last.values()) sent.add(GSON.toJsonTree(st));
         o.add("sent", sent);
-        JsonObject streaks = new JsonObject();
+        JsonObject streaks = new JsonObject(), left = new JsonObject();
         for (String other : relay.store.contacts(me)) {
             int n = streak(me, other);
-            if (n > 0) streaks.addProperty(other, n);
+            if (n > 0) {
+                streaks.addProperty(other, n);
+                left.addProperty(other, streakLeft(me, other));
+            }
         }
         o.add("streaks", streaks);
+        o.add("streakLeft", left);
         return o;
     }
 
@@ -271,22 +285,39 @@ public final class Snaps {
 
     private static String key(String a, String b) { return a.compareTo(b) < 0 ? a + "|" + b : b + "|" + a; }
 
+    private static void migrate(Streak s) {
+        if (s.doneTs == 0 && s.count > 0 && s.lastComplete > 0) {
+            s.doneTs = (s.lastComplete + 1) * 86_400_000L - 1;
+            s.incTs = s.doneTs;
+        }
+    }
+
     private void streakSend(String from, String to) {
         String k = key(from, to);
         Streak s = data.streaks.computeIfAbsent(k, x -> new Streak());
-        long d = today();
-        if (s.day != d) { s.day = d; s.aSent = false; s.bSent = false; }
-        if (k.startsWith(from + "|")) s.aSent = true; else s.bSent = true;
-        if (s.aSent && s.bSent && s.lastComplete != d) {
-            s.count = s.lastComplete == d - 1 ? s.count + 1 : 1;
-            s.lastComplete = d;
+        migrate(s);
+        long now = System.currentTimeMillis();
+        if (k.startsWith(from + "|")) s.aTs = now; else s.bTs = now;
+        if (s.count > 0 && now - s.doneTs > WINDOW) s.count = 0; // the window ran out
+        if (s.aTs > s.doneTs && s.bTs > s.doneTs) {
+            // both snapped since the last time: a new day of the streak (at most one a day)
+            if (s.count == 0 || now - s.incTs >= NEXT_DAY) { s.count++; s.incTs = now; }
+            s.doneTs = now;
         }
     }
 
     private int streak(String a, String b) {
         Streak s = data.streaks.get(key(a, b));
         if (s == null) return 0;
-        return s.lastComplete >= today() - 1 ? s.count : 0;
+        migrate(s);
+        return System.currentTimeMillis() - s.doneTs <= WINDOW ? s.count : 0;
+    }
+
+    /** ms until the streak ends if nobody snaps (0 when there's none) */
+    private long streakLeft(String a, String b) {
+        Streak s = data.streaks.get(key(a, b));
+        if (s == null || streak(a, b) == 0) return 0;
+        return Math.max(0, s.doneTs + WINDOW - System.currentTimeMillis());
     }
 
     private void prune() {

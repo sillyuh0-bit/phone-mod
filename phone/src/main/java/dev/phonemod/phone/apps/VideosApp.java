@@ -34,6 +34,7 @@ public final class VideosApp extends BaseApp {
     private long caretMoved, leftAt;
     private boolean pausedAway;
     private int soundTicks;
+    private boolean lastFullscreen;
 
     // a finger on the page: a tap clicks, a swipe scrolls (and glides on, like iOS)
     private boolean pagePress, pageScroll;
@@ -57,7 +58,12 @@ public final class VideosApp extends BaseApp {
     /** sideways while watching: the page gets the whole screen */
     @Override public boolean fullscreen() { return browsing && G.W > G.H; }
 
-    @Override public boolean typing() { return editing != null; }
+    /** typing in the address bar, or in a text box on the page (then O and other keys go there) */
+    @Override public boolean typing() {
+        if (editing != null) return true;
+        Web.Engine web = Web.engine();
+        return browsing && web != null && web.open() && web.pageTyping();
+    }
 
     // ---------- layout ----------
 
@@ -272,8 +278,18 @@ public final class VideosApp extends BaseApp {
         if (here && !p.visible()) {
             if (!pausedAway) { web.js(PAUSE_ALL); pausedAway = true; }
         } else pausedAway = false;
+        // the page's fullscreen button turns the phone sideways (and back)
+        boolean fs = web.pageFullscreen();
+        if (here && fs != lastFullscreen) {
+            lastFullscreen = fs;
+            if (fs != (G.W > G.H)) Phone.get().toggleLandscape();
+        }
         // sound on: mobile sites start videos muted; the phone's volume sets how loud
         if (here && p.visible() && browsing && ++soundTicks % 10 == 0) {
+            // tell us when a text box on the page has the keyboard
+            web.js("if(!window.__npf){window.__npf=1;var f=function(e){var t=document.activeElement;"
+                + "var ed=t&&(t.tagName=='INPUT'||t.tagName=='TEXTAREA'||t.isContentEditable);console.log('__np_focus:'+(ed?1:0));};"
+                + "document.addEventListener('focusin',f,true);document.addEventListener('focusout',function(){setTimeout(f,0);},true);f();}");
             float phoneVol = Math.max(0f, Math.min(1f, Settings.get().volume));
             web.volume(phoneVol * Minecraft.getInstance().options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER));
             // sound through the phone: the page plays at full and the phone sets the volume

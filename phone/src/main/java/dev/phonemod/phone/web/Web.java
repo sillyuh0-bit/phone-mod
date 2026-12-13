@@ -33,6 +33,10 @@ public final class Web {
         /** true when the page's sound comes through the phone (so the phone sets its volume) */
         boolean ownSound();
         void volume(float v);
+        /** a text box on the page has the keyboard (so keys like O go to it, not the phone) */
+        boolean pageTyping();
+        /** the page asked for fullscreen (a video's fullscreen button) */
+        boolean pageFullscreen();
     }
 
     public static final String MOD_ID = "rinku";

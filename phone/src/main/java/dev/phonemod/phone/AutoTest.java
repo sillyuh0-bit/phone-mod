@@ -373,6 +373,9 @@ public final class AutoTest {
         step(null, mc -> { log("snap after refresh: " + dev.phonemod.phone.apps.SnapApp.INSTANCE.testState()); dev.phonemod.phone.apps.SnapApp.INSTANCE.testOpenFirst(); }, null, 40, 0);
         step("144_snap_view", mc -> {}, null, 5, 0);
         step("145_snap_stories", mc -> dev.phonemod.phone.apps.SnapApp.INSTANCE.testShow("stories"), null, 30, 0);
+        step("146_snap_streak", mc -> { dev.phonemod.phone.net.SnapClient.streaks.put(BOB, 100);
+            dev.phonemod.phone.net.SnapClient.streakEnds.put(BOB, System.currentTimeMillis() + 3_600_000L);
+            dev.phonemod.phone.apps.SnapApp.INSTANCE.testShow("chat"); dev.phonemod.phone.net.SnapClient.streaks.put(BOB, 100); }, null, 20, 0);
         step(null, mc -> { log("snap end: " + dev.phonemod.phone.apps.SnapApp.INSTANCE.testState()); dev.phonemod.phone.apps.SnapApp.INSTANCE.testShow("camera"); Phone.get().goHome(); }, null, 15, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);

@@ -18,6 +18,7 @@ final class ChromiumBridge implements Web.Engine {
     private boolean broken;
     private final Method getClient;
     private boolean soundTried, ownSound;
+    private volatile boolean pageTyping, pageFullscreen;
     private final WebAudio audio = new WebAudio();
 
     ChromiumBridge(String mainClass, String browserClass) throws ReflectiveOperationException {
@@ -150,6 +151,8 @@ final class ChromiumBridge implements Web.Engine {
     public void close() {
         call(close);
         browser = null;
+        pageTyping = false;
+        pageFullscreen = false;
         audio.stop();
     }
 
@@ -216,7 +219,43 @@ final class ChromiumBridge implements Web.Engine {
         } catch (Throwable t) {
             System.err.println("[phone] video sound stays with the browser: " + t);
         }
+        hookDisplay();
     }
+
+    /** the page's console tells us when a text box is focused; fullscreen requests come here too */
+    private void hookDisplay() {
+        try {
+            Object client = getClient.invoke(null);
+            Class<?> handler = Class.forName("org.cef.handler.CefDisplayHandler");
+            Method add = client.getClass().getMethod("addDisplayHandler", handler);
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(handler.getClassLoader(), new Class<?>[]{handler}, (self, m, args) -> {
+                String n = m.getName();
+                if (n.equals("hashCode")) return System.identityHashCode(self);
+                if (n.equals("equals")) return self == args[0];
+                if (n.equals("toString")) return "NoxPhonePageWatcher";
+                if (args != null && args.length > 0 && ours(args[0])) {
+                    if (n.equals("onConsoleMessage")) {
+                        for (Object a : args) {
+                            if (a instanceof String s && s.startsWith("__np_focus:")) { pageTyping = s.endsWith("1"); break; }
+                        }
+                    } else if (n.equals("onFullscreenModeChange") && args.length > 1 && args[1] instanceof Boolean b) {
+                        pageFullscreen = b;
+                    } else if (n.equals("onAddressChange")) {
+                        pageTyping = false;
+                    }
+                }
+                Class<?> r = m.getReturnType();
+                return r == boolean.class ? Boolean.FALSE : null;
+            });
+            add.invoke(client, proxy);
+        } catch (Throwable t) {
+            System.err.println("[phone] page watcher unavailable: " + t);
+        }
+    }
+
+    @Override public boolean pageTyping() { return browser != null && pageTyping; }
+
+    @Override public boolean pageFullscreen() { return browser != null && pageFullscreen; }
 
     private boolean ours(Object b) { return b != null && b == browser; }
 }

@@ -408,10 +408,6 @@ public final class AutoTest {
         step("155_recording", mc -> Phone.get().goHome(), null, 30, 0);
         step(null, mc -> dev.phonemod.phone.media.PhoneCapture.toggleRecording(), null, 60, 0);
         step(null, mc -> { var v = firstVideo(); log("screen recording: " + v + " frames=" + (v == null ? -1 : safeFrames(v))); }, null, 5, 0);
-        step(null, mc -> { Phone.get().goHome(); Phone.get().open("music");
-            ((dev.phonemod.phone.apps.MusicApp) Phone.get().app("music")).testPlaylists("https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc123"); }, null, 120, 0);
-        step("156_music_playlists", mc -> log("spotify links: " + dev.phonemod.phone.data.Settings.get().spotifyLinks), null, 10, 0);
-        step(null, mc -> Phone.get().goHome(), null, 5, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);

@@ -1547,7 +1547,7 @@ public final class GramApp extends BaseApp {
                 else if (m.image != null && (m.text == null || m.text.isEmpty())) {
                     DynImage im = Images.file(Photos.mediaDir().resolve(m.image), 480);
                     int x = m.mine ? G.W - 98 : 10;
-                    if (im != null) { g.clip(x, Math.max(y, top), 88, Math.min(88, bottom - Math.max(y, top))); g.cover(im.id, x, y, 88, 88, im.width(), im.height()); g.clip(0, top, G.W, bottom - top); }
+                    if (im != null) g.cover(im.id, x, y, 88, 88, im.width(), im.height());
                     else g.round(x, y, 88, 88, 10, Theme.bg2());
                 } else {
                     String text = m.voice != null ? "Voice message" : m.text == null ? "" : m.text;

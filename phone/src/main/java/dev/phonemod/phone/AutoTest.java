@@ -389,6 +389,7 @@ public final class AutoTest {
         step("150_gram_dm", mc -> dev.phonemod.phone.apps.GramApp.INSTANCE.testDm(BOB), null, 30, 0);
         step(null, mc -> dev.phonemod.phone.apps.GramApp.INSTANCE.testActivity(), null, 30, 0);
         step("151_gram_activity", mc -> log("gram activity: " + dev.phonemod.phone.net.GramClient.activity.size()), null, 10, 0);
+        step(null, mc -> {}, null, 200, 0); // the relay's wait between posts
         step(null, mc -> { dev.phonemod.phone.net.GramClient.setBio("building the best base on the smp"); var ph = dev.phonemod.phone.media.Photos.images();
             if (!ph.isEmpty()) dev.phonemod.phone.net.GramClient.post(ph.get(0), "", true); }, null, 60, 0);
         step(null, mc -> { dev.phonemod.phone.net.GramClient.refresh(); }, null, 30, 0);

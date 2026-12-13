@@ -44,7 +44,7 @@ public final class PhoneMod implements ClientModInitializer {
         PHONE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_K, cat));
         USE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.use", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_J, cat));
         CURSOR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_LALT, cat));
-        POINTER_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYBOARD, -1, cat));
+        POINTER_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), cat));
         LANDSCAPE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.landscape", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_O, cat));
         SHOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.screenshot", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_F6, cat));
         RECORD_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.record", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_F7, cat));

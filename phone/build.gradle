@@ -27,8 +27,6 @@ dependencies {
     // call voice: Opus in pure Java (Concentus, BSD)
     implementation "io.github.jaredmdobson:concentus:1.0.2"
     include "io.github.jaredmdobson:concentus:1.0.2"
-    // only in the test game: Xaero's Minimap, to check Maps puts waypoints into it (never bundled)
-    modLocalRuntime "maven.modrinth:xaeros-minimap:fabric-1.21.11-26.6.2"
 }
 
 

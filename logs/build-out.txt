@@ -1,0 +1,75 @@
+
+Welcome to Gradle 9.9.4!
+
+Here are the highlights of this release:
+ - Performance improvements for Kotlin DSL compilation
+ - Test filtering for non-method JUnit Platform tests
+ - Wrapper settings preserved on upgrade
+ - Predefined groups in the Problems API
+
+For more details see https://docs.gradle.org/9.9.4/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :phone
+Fabric Loom: 1.20.2
+
+> Configure project :railrunners
+Fabric Loom: 1.20.2
+
+> Task :phone:compileJava
+> Task :phone:processResources
+> Task :phone:classes
+
+> Task :phone:processIncludeJars
+(1.0.1.4) is not valid semver for dependency com.googlecode.soundlibs:jlayer:1.0.1.4
+
+> Task :phone:compileTestJava NO-SOURCE
+> Task :phone:processTestResources NO-SOURCE
+> Task :phone:testClasses UP-TO-DATE
+> Task :phone:test NO-SOURCE
+> Task :phone:validateAccessWidener NO-SOURCE
+> Task :phone:check UP-TO-DATE
+> Task :railrunners:compileJava
+> Task :railrunners:processResources
+> Task :railrunners:classes
+> Task :railrunners:processIncludeJars
+> Task :railrunners:jar
+> Task :railrunners:compileTestJava NO-SOURCE
+> Task :railrunners:assemble
+> Task :railrunners:processTestResources NO-SOURCE
+> Task :railrunners:testClasses UP-TO-DATE
+> Task :railrunners:test NO-SOURCE
+> Task :railrunners:validateAccessWidener NO-SOURCE
+> Task :railrunners:check UP-TO-DATE
+> Task :railrunners:build
+> Task :phone:jar
+
+> Task :relay:compileJava
+Note: /home/runner/work/phone-mod/phone-mod/relay/src/main/java/dev/phonemod/relay/Games.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :phone:assemble
+> Task :phone:build
+> Task :relay:processResources
+> Task :relay:classes
+> Task :relay:jar
+> Task :relay:assemble
+> Task :relay:compileTestJava NO-SOURCE
+> Task :relay:processTestResources NO-SOURCE
+> Task :relay:testClasses UP-TO-DATE
+> Task :relay:test NO-SOURCE
+> Task :relay:check UP-TO-DATE
+> Task :relay:build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797194792482.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/phone-mod/phone-mod/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 41s
+11 actionable tasks: 11 executed

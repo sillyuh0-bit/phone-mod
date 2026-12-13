@@ -40,7 +40,10 @@ public final class Web {
 
     private Web() {}
 
-    public static boolean installed() { return FabricLoader.getInstance().isModLoaded(MOD_ID); }
+    public static boolean installed() {
+        FabricLoader fl = FabricLoader.getInstance();
+        return fl.isModLoaded(MOD_ID) || fl.isModLoaded("mcef");
+    }
 
     /** the browser, or null when Rinku isn't installed (or failed to start) */
     public static Engine engine() {
@@ -48,7 +51,9 @@ public final class Web {
             tried = true;
             if (installed()) {
                 try {
-                    engine = new RinkuBridge();
+                    engine = FabricLoader.getInstance().isModLoaded(MOD_ID)
+                        ? new ChromiumBridge("de.keksuccino.rinku.Rinku", "de.keksuccino.rinku.RinkuBrowser")
+                        : new ChromiumBridge("com.cinemamod.mcef.MCEF", "com.cinemamod.mcef.MCEFBrowser");
                 } catch (Throwable t) {
                     System.err.println("[phone] couldn't start the browser: " + t);
                 }

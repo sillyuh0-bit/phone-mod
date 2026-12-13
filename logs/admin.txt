@@ -1,0 +1,32 @@
+?: Content Creator
+?: Mod Creator, Admin
+Discord link: https://discord.gg/minecraft
+---- online
+2 phones online:
+ - jeb_  (Playing on mc.hypixel.net)
+ - Notch  (Playing on mc.hypixel.net)  [udp]
+---- users
+5 people have used the relay:
+ - jeb_  online now
+ - Notch  online now
+ - Player649  last seen just now
+ - Player98  last seen just now
+ - Player0  last seen 6m ago
+---- users 2
+5 people have used the relay:
+ - jeb_  online now
+ - Notch  online now
+ - Player649  last seen just now
+ - Player98  last seen just now
+ - Player0  last seen 6m ago
+---- search no
+1 match "no":
+ - Notch  online now
+---- whois Notch
+Notch  (069a79f4-44e9-4726-a5be-fca90e38aaf5)
+  online now, status: Playing on mc.hypixel.net
+  contacts: 2
+  Instacraft: 0 posts, 0 followers, 1 following
+  roles: Content Creator
+---- whois nobody
+Nobody called nobody has used the relay. Try /phonerelay search nobody

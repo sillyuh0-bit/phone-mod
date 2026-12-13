@@ -22,8 +22,6 @@ public final class VideosApp extends BaseApp {
 
     private static final String[][] SITES = {
         {"YouTube", "https://m.youtube.com", "FFFF3B30"},
-        {"Twitch", "https://m.twitch.tv", "FF9146FF"},
-        {"TikTok", "https://www.tiktok.com", "FF111111"},
         {"Vimeo", "https://vimeo.com", "FF1AB7EA"},
     };
     private static final String PAUSE_ALL = "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause()}catch(e){}});";

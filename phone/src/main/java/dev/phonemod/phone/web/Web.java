@@ -78,7 +78,7 @@ public final class Web {
         return "https://m.youtube.com/results?search_query=" + java.net.URLEncoder.encode(s, java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    /** the site's name for the address bar (youtube.com, twitch.tv, ...) */
+    /** the site's name for the address bar (youtube.com, vimeo.com, ...) */
     public static String host(String url) {
         try {
             String h = java.net.URI.create(url).getHost();

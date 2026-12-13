@@ -78,6 +78,26 @@ tasks.register('probe') {
             } catch (e) { println "rinku download failed: ${e}" }
         }
         names.each { n ->
+            if (n.startsWith('decompile:')) {
+                // turns a jar back into source (Vineflower), printed whole
+                def conf = project.configurations.detachedConfiguration(project.dependencies.create('org.vineflower:vineflower:1.11.1'))
+                def vf = conf.singleFile
+                def out = file("${buildDir}/decompiled")
+                out.deleteDir(); out.mkdirs()
+                def pb = new ProcessBuilder(['java', '-jar', vf.absolutePath, '-dgs=1', rootProject.file(n.substring(10).trim()).absolutePath, out.absolutePath])
+                pb.redirectErrorStream(true)
+                def proc = pb.start(); proc.inputStream.text; proc.waitFor()
+                out.eachFileRecurse { f ->
+                    if (f.name.endsWith('.zip') || f.name.endsWith('.jar')) {
+                        new java.util.zip.ZipFile(f).withCloseable { z ->
+                            z.entries().findAll { it.name.endsWith('.java') || it.name.endsWith('.yml') }.sort { it.name }.each { e ->
+                                println "===== FILE ${e.name}\n" + z.getInputStream(e).text
+                            }
+                        }
+                    } else if (f.name.endsWith('.java')) println "===== FILE ${f.path}\n" + f.text
+                }
+                return
+            }
             if (n.startsWith('list:')) {
                 def rx = java.util.regex.Pattern.compile(n.substring(5).trim())
                 def found = []

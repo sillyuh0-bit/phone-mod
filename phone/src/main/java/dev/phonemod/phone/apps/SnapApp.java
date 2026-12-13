@@ -382,7 +382,7 @@ public final class SnapApp extends BaseApp {
             // the little square (snapchat style): filled = new / not opened yet
             g.fill(42, y + 19, 7, 7, box);
             if (!filled) g.fill(43, y + 20, 5, 5, 0xFFFFFFFF);
-            String when = mine != null && theirs.isEmpty() ? " · " + ago(mine.ts()) : !theirs.isEmpty() ? " · " + ago(theirs.get(0).ts()) : "";
+            String when = mine != null && theirs.isEmpty() ? " · " + snapAgo(mine.ts()) : !theirs.isEmpty() ? " · " + snapAgo(theirs.get(0).ts()) : "";
             if (!theirs.isEmpty()) g.bold(status, 53, y + 19, col, 0.55f); else g.text(status, 53, y + 19, col, 0.55f);
             g.text(when, 53 + Math.round(g.width(status, 0.55f, !theirs.isEmpty())), y + 19, 0xFF8A8A8A, 0.55f);
             streakTag(g, p.uuid, G.W - 12, y + 12, false);
@@ -437,7 +437,7 @@ public final class SnapApp extends BaseApp {
             g.circle(26, y + 17, 12, 0xFFFFFFFF);
             try { g.face(UUID.fromString(s.uuid()), s.name(), 16, y + 7, 20); } catch (Exception ignored) {}
             g.text(g.ellipsize(s.name(), G.W - 80, 0.7f), 48, y + 9, 0xFF000000, 0.7f);
-            g.text(ago(s.items().get(s.items().size() - 1).ts()), 48, y + 20, 0xFF8A8A8A, 0.55f);
+            g.text(snapAgo(s.items().get(s.items().size() - 1).ts()), 48, y + 20, 0xFF8A8A8A, 0.55f);
             final SnapClient.Story fs = s;
             hit(0, y, G.W, 36, () -> openStory(fs));
             y += 38;
@@ -447,7 +447,7 @@ public final class SnapApp extends BaseApp {
         bottomTabs(g, 2);
     }
 
-    private static String ago(long ts) {
+    private static String snapAgo(long ts) {
         long s = Math.max(0, (System.currentTimeMillis() - ts) / 1000);
         if (s < 60) return "now";
         if (s < 3600) return s / 60 + "m";
@@ -556,7 +556,7 @@ public final class SnapApp extends BaseApp {
             }
         }
         g.bold(who, 12, App.STATUS + 2, 0xFFFFFFFF, 0.75f);
-        g.text(ago(ts), 12 + Math.round(g.width(who, 0.75f, true)) + 5, App.STATUS + 3, 0xBBFFFFFF, 0.55f);
+        g.text(snapAgo(ts), 12 + Math.round(g.width(who, 0.75f, true)) + 5, App.STATUS + 3, 0xBBFFFFFF, 0.55f);
         if (viewing != null && !vid && viewing.secs() < 60) {
             ring(g, G.W - 18, App.STATUS + 6, 8, 2, 0x55FFFFFF, 1f);
             ring(g, G.W - 18, App.STATUS + 6, 8, 2, 0xFFFFFFFF, 1 - Math.min(1, frac));

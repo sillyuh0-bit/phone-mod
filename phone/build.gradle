@@ -63,6 +63,23 @@ tasks.register('probe') {
         def cp = sourceSets.main.compileClasspath.files.collect { it.absolutePath }.join(File.pathSeparator)
         // Rinku (not a dependency): fetched from Modrinth just to read its API
         def extraJars = []
+        // any mod from Modrinth, just to read its classes: modrinth:<slug>
+        names.findAll { it.startsWith('modrinth:') }.each { n ->
+            def slug = n.substring(9).trim()
+            try {
+                def ua = ['User-Agent': 'noxphone-ci']
+                def api = new URL("https://api.modrinth.com/v2/project/${slug}/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D").getText(requestProperties: ua)
+                def v = new groovy.json.JsonSlurper().parseText(api)[0]
+                def f = v.files.find { it.primary } ?: v.files[0]
+                def jf = file("${buildDir}/probe-${slug}.jar")
+                jf.parentFile.mkdirs()
+                jf.bytes = new URL(f.url).getBytes(requestProperties: ua)
+                println "${slug}: ${v.version_number} ${f.filename}"
+                extraJars << jf
+                cp += File.pathSeparator + jf.absolutePath
+            } catch (e) { println "${slug} download failed: ${e}" }
+        }
+        names = names.findAll { !it.startsWith('modrinth:') }
         if (names.any { it.contains('rinku') || it.contains('org.cef') }) {
             def rj = file("${buildDir}/rinku-probe.jar")
             try {

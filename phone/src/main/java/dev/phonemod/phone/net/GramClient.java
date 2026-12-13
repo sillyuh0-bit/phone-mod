@@ -22,6 +22,8 @@ public final class GramClient {
         /** a video post: its media id and length */
         public String video;
         public long vms;
+        /** how many photos (swipe through them when more than one) */
+        public int pics = 1;
         public List<String[]> last = new ArrayList<>();     // name, text
         public List<String[]> all;                          // name, text, by (when opened)
     }
@@ -30,7 +32,62 @@ public final class GramClient {
         public String uuid, name;
         public int followers, following;
         public boolean isFollowing, followsYou;
+        public String bio = "";
         public List<Post> posts = new ArrayList<>();
+        public List<Highlight> highlights = new ArrayList<>();
+    }
+
+    public static final class Highlight {
+        public String id, title;
+        public List<Post> items = new ArrayList<>();
+    }
+
+    /** a like, comment, follow or share someone did to you */
+    public record Act(String kind, String from, String name, String postId, String text, long ts, boolean followBack) {}
+
+    public static final List<Act> activity = new ArrayList<>();
+    /** likes / comments / follows that came in since you last looked at Activity */
+    public static int unreadActivity;
+    public static boolean activityLoaded;
+
+    public static void loadActivity() { send(RelayClient.msg("g_activity"), null); unreadActivity = 0; }
+
+    public static void setBio(String text) {
+        JsonObject o = RelayClient.msg("g_bio"); o.addProperty("text", text); send(o, null);
+        Profile p = profiles.get(Net.me());
+        if (p != null) p.bio = text;
+    }
+
+    public static void addHighlight(Post p, String title) {
+        JsonObject o = RelayClient.msg("g_hl_add"); o.addProperty("id", p.id); o.addProperty("title", title); send(o, null);
+    }
+
+    public static void deleteHighlight(String id) {
+        JsonObject o = RelayClient.msg("g_hl_del"); o.addProperty("id", id); send(o, null);
+    }
+
+    /** sends a post to someone as a message (it shows as a card in their chat) */
+    public static void share(Post p, String to) {
+        Net.sendText(to, link(p.id));
+        JsonObject o = RelayClient.msg("g_share"); o.addProperty("id", p.id); send(o, null);
+    }
+
+    public static String link(String postId) { return "instacraft://post/" + postId; }
+
+    /** the post id in a shared-post message, or null */
+    public static String sharedId(String text) {
+        if (text == null || !text.startsWith("instacraft://post/")) return null;
+        String id = text.substring("instacraft://post/".length()).trim();
+        return id.matches("[0-9a-zA-Z-]{8,64}") ? id : null;
+    }
+
+    /** a post by id, asking the relay for it when we don't have it yet */
+    public static Post byId(String id) {
+        Post p = posts.get(id);
+        if (p == null && asked.add("post:" + id)) {
+            JsonObject o = RelayClient.msg("g_post_get"); o.addProperty("id", id); send(o, null);
+        }
+        return p;
     }
 
     public static final class StoryUser {
@@ -102,11 +159,14 @@ public final class GramClient {
     public static float uploading = -1;
 
     /** posts a photo or video from the camera roll (or a story) */
-    public static void post(Path photo, String caption, boolean story) {
+    public static void post(Path photo, String caption, boolean story) { post(photo, caption, story, 0); }
+
+    public static void post(Path photo, String caption, boolean story, int filter) {
         if (dev.phonemod.phone.media.Video.isVideo(photo)) { postVideo(photo, caption, story); return; }
         Images.WORKER.submit(() -> {
             try {
-                byte[] jpg = Images.jpeg(Images.fit(Images.decode(Files.readAllBytes(photo)), 720), 0.85f);
+                Images.Pixels px = dev.phonemod.phone.media.Filters.apply(Images.pixels(Images.fit(Images.decode(Files.readAllBytes(photo)), 720)), filter);
+                byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.85f);
                 Minecraft.getInstance().execute(() -> {
                     JsonObject o = RelayClient.msg("g_post");
                     o.addProperty("cap", caption == null ? "" : caption);
@@ -150,13 +210,49 @@ public final class GramClient {
     }
 
     /** a post's picture (asks the relay for it the first time) */
-    public static DynImage image(String id) {
-        DynImage img = IMAGES.get(id);
+    public static DynImage image(String id) { return image(id, 0); }
+
+    /** one photo of a carousel post */
+    public static DynImage image(String id, int idx) {
+        String key = idx > 0 ? id + "#" + idx : id;
+        DynImage img = IMAGES.get(key);
         if (img != null && img.ready()) return img;
-        if (asked.add(id)) {
-            JsonObject o = RelayClient.msg("g_img"); o.addProperty("id", id); send(o, null);
+        if (asked.add(key)) {
+            JsonObject o = RelayClient.msg("g_img"); o.addProperty("id", id);
+            if (idx > 0) o.addProperty("idx", idx);
+            send(o, null);
         }
         return null;
+    }
+
+    /** posts several photos as one swipeable post, with a filter on all of them */
+    public static void postMulti(List<Path> photos, String caption, int filter) {
+        uploading = 0.3f;
+        Images.WORKER.submit(() -> {
+            try {
+                java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+                JsonArray sizes = new JsonArray();
+                for (Path ph : photos) {
+                    Images.Pixels px = Images.pixels(Images.fit(Images.decode(Files.readAllBytes(ph)), photos.size() > 1 ? 640 : 720));
+                    px = dev.phonemod.phone.media.Filters.apply(px, filter);
+                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), photos.size() > 1 ? 0.8f : 0.85f);
+                    all.writeBytes(jpg);
+                    sizes.add(jpg.length);
+                }
+                byte[] b = all.toByteArray();
+                Minecraft.getInstance().execute(() -> {
+                    uploading = -1;
+                    JsonObject o = RelayClient.msg("g_post");
+                    o.addProperty("cap", caption == null ? "" : caption);
+                    o.addProperty("story", false);
+                    if (photos.size() > 1) o.add("sizes", sizes);
+                    if (!send(o, b)) Phone.get().notify("Instacraft", "Not posted: no connection", null, "gram", null);
+                });
+            } catch (Exception e) {
+                uploading = -1;
+                System.err.println("[phone] gram post failed: " + e);
+            }
+        });
     }
 
     // ---------- from the relay ----------
@@ -187,6 +283,15 @@ public final class GramClient {
                 p.following = j.get("following").getAsInt();
                 p.isFollowing = j.get("isFollowing").getAsBoolean();
                 p.followsYou = j.get("followsYou").getAsBoolean();
+                p.bio = j.has("bio") ? j.get("bio").getAsString() : "";
+                if (j.has("highlights")) for (JsonElement e : j.getAsJsonArray("highlights")) {
+                    JsonObject h = e.getAsJsonObject();
+                    Highlight hl = new Highlight();
+                    hl.id = str(h, "id");
+                    hl.title = str(h, "title");
+                    for (JsonElement it : h.getAsJsonArray("items")) hl.items.add(post(it.getAsJsonObject()));
+                    p.highlights.add(hl);
+                }
                 for (JsonElement e : j.getAsJsonArray("posts")) p.posts.add(post(e.getAsJsonObject()));
                 profiles.put(p.uuid, p);
             }
@@ -210,8 +315,17 @@ public final class GramClient {
                 Phone.get().notify("Instacraft", p.story ? "Added to your story" : "Your post is up", null, "gram", null);
                 refresh();
             }
+            case "g_activity" -> {
+                activity.clear();
+                for (JsonElement e : j.getAsJsonArray("items")) {
+                    JsonObject a = e.getAsJsonObject();
+                    activity.add(new Act(str(a, "kind"), str(a, "from"), str(a, "name"), str(a, "id"), str(a, "text"),
+                        a.get("ts").getAsLong(), a.has("followBack") && a.get("followBack").getAsBoolean()));
+                }
+                activityLoaded = true;
+            }
             case "g_img" -> {
-                String id = str(j, "id");
+                String id = str(j, "id") + (j.has("idx") ? "#" + j.get("idx").getAsInt() : "");
                 Images.WORKER.submit(() -> {
                     try {
                         Images.Pixels px = Images.pixels(Images.decode(data));
@@ -235,10 +349,12 @@ public final class GramClient {
                 String body = switch (String.valueOf(str(j, "kind"))) {
                     case "like" -> name + " liked your post.";
                     case "comment" -> name + " commented on your post.";
+                    case "share" -> name + " shared your post.";
                     default -> name + " started following you.";
                 };
                 UUID u = null;
                 try { u = UUID.fromString(str(j, "from")); } catch (Exception ignored) {}
+                unreadActivity++;
                 Phone.get().notify("Instacraft", body, u, "gram", () -> Phone.get().open("gram"));
             }
             default -> {}
@@ -258,6 +374,7 @@ public final class GramClient {
         p.comments = o.get("comments").getAsInt();
         p.video = str(o, "video");
         p.vms = o.has("vms") ? o.get("vms").getAsLong() : 0;
+        p.pics = o.has("pics") ? Math.max(1, o.get("pics").getAsInt()) : 1;
         if (o.has("last")) for (JsonElement e : o.getAsJsonArray("last")) {
             JsonObject c = e.getAsJsonObject();
             p.last.add(new String[]{str(c, "name"), str(c, "text")});

@@ -348,6 +348,7 @@ public final class MessagesApp extends BaseApp {
 
     private static String previewOf(PhoneData.Message m) {
         if (m.voice != null) return "Voice message";
+        if (dev.phonemod.phone.net.GramClient.sharedId(m.text) != null) return "Shared a post";
         if (m.image != null && (m.text == null || m.text.isEmpty())) return "Photo";
         return m.text == null ? "" : m.text;
     }
@@ -471,7 +472,12 @@ public final class MessagesApp extends BaseApp {
                 bw = 118;
                 h += 24;
             }
-            if (m.text != null && !m.text.isEmpty()) {
+            if (dev.phonemod.phone.net.GramClient.sharedId(m.text) != null) {
+                // a shared Instacraft post: shown as a card
+                iw = 108;
+                ih = 146;
+                h += 148;
+            } else if (m.text != null && !m.text.isEmpty()) {
                 lines = g.wrap(m.text, maxW - 12, 0.75f);
                 int tw = 0;
                 for (String l : lines) tw = Math.max(tw, (int) Math.ceil(g.textWidth(l) * 0.75f));
@@ -591,6 +597,12 @@ public final class MessagesApp extends BaseApp {
                 String vid = l.m.id;
                 hit(bx, Math.max(cy, top), l.bw, bh, () -> dev.phonemod.phone.media.VoiceNotes.toggle(vid, file));
                 cy += bh + 2;
+            }
+            String sharedPost = dev.phonemod.phone.net.GramClient.sharedId(l.m.text);
+            if (sharedPost != null) {
+                int sx = mine ? G.W - 8 - 108 : 8;
+                GramApp.drawSharedCard(g, sharedPost, sx, cy, 108);
+                hit(sx, Math.max(cy, top), 108, 146, () -> { if (GramApp.INSTANCE != null) GramApp.INSTANCE.openShared(sharedPost); });
             }
             if (!l.lines.isEmpty()) {
                 int bh = l.lines.size() * 9 + 6;

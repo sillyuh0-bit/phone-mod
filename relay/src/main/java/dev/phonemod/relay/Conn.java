@@ -332,6 +332,11 @@ final class Conn {
             case "g_profile":
             case "g_stories":
             case "g_search":
+            case "g_activity":
+            case "g_bio":
+            case "g_hl_add":
+            case "g_hl_del":
+            case "g_share":
                this.relay.gram.handle(this, f);
                break;
             default:

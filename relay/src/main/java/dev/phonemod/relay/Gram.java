@@ -24,6 +24,10 @@ public final class Gram {
         /** a video post: its media id (the picture is its first frame) */
         public String video;
         public long vms;
+        /** how many photos (a carousel when more than 1) */
+        public int pics = 1;
+        /** a story kept in a highlight: it stays after its 24 hours (just not in Stories) */
+        public boolean hl;
         public Set<String> likes = new HashSet<>();
         public List<Comment> comments = new ArrayList<>();
     }
@@ -33,8 +37,23 @@ public final class Gram {
         public long ts;
     }
 
+    /** something that happened to you: a like, comment, follow or share */
+    public static final class Act {
+        public String kind, from, name, id, text;
+        public long ts;
+    }
+
+    public static final class Highlight {
+        public String id, title;
+        public List<String> items = new ArrayList<>();
+    }
+
     public static final class Data {
         public Map<String, Post> posts = new LinkedHashMap<>();
+        /** uuid -> what happened to them, newest last */
+        public Map<String, List<Act>> activity = new HashMap<>();
+        public Map<String, String> bios = new HashMap<>();
+        public Map<String, List<Highlight>> highlights = new HashMap<>();
         /** who follows whom: uuid -> uuids they follow */
         public Map<String, Set<String>> following = new HashMap<>();
         /** players not allowed to post */
@@ -66,6 +85,10 @@ public final class Gram {
         if (data.posts == null) data.posts = new LinkedHashMap<>();
         if (data.following == null) data.following = new HashMap<>();
         if (data.banned == null) data.banned = new HashSet<>();
+        if (data.activity == null) data.activity = new HashMap<>();
+        if (data.bios == null) data.bios = new HashMap<>();
+        if (data.highlights == null) data.highlights = new HashMap<>();
+        for (Post p : data.posts.values()) if (p.pics < 1) p.pics = 1;
     }
 
     public synchronized void save() {
@@ -80,6 +103,9 @@ public final class Gram {
     }
 
     private Path img(String id) { return dir.resolve(id.replaceAll("[^0-9a-zA-Z-]", "") + ".jpg"); }
+
+    /** the k-th photo of a post (0 = the first) */
+    private Path img(String id, int k) { return k <= 0 ? img(id) : dir.resolve(id.replaceAll("[^0-9a-zA-Z-]", "") + "_" + k + ".jpg"); }
 
     // ---------- requests from phones ----------
 
@@ -107,10 +133,12 @@ public final class Gram {
                 String id = f.str("id");
                 Post p = id == null ? null : data.posts.get(id);
                 if (p == null) return;
+                int k = f.json().has("idx") ? f.json().get("idx").getAsInt() : 0;
                 byte[] b;
-                try { b = Files.readAllBytes(img(id)); } catch (Exception e) { return; }
+                try { b = Files.readAllBytes(img(id, Math.max(0, Math.min(p.pics - 1, k)))); } catch (Exception e) { return; }
                 JsonObject o = Conn.msg("g_img");
                 o.addProperty("id", id);
+                if (k > 0) o.addProperty("idx", k);
                 c.send(o, b);
             }
             case "g_like" -> {
@@ -160,7 +188,8 @@ public final class Gram {
                 Map<String, JsonArray> by = new LinkedHashMap<>();
                 List<Post> list = new ArrayList<>(data.posts.values());
                 list.sort(Comparator.comparingLong(p -> p.ts));
-                for (Post p : list) if (p.story && follows.contains(p.by)) by.computeIfAbsent(p.by, k -> new JsonArray()).add(meta(p, me));
+                long nowS = System.currentTimeMillis();
+                for (Post p : list) if (p.story && nowS - p.ts <= STORY_MS && follows.contains(p.by)) by.computeIfAbsent(p.by, k -> new JsonArray()).add(meta(p, me));
                 JsonArray arr = new JsonArray();
                 for (var e : by.entrySet()) {
                     JsonObject u = new JsonObject();
@@ -172,6 +201,71 @@ public final class Gram {
                 JsonObject o = Conn.msg("g_stories");
                 o.add("users", arr);
                 c.send(o, null);
+            }
+            case "g_activity" -> {
+                List<Act> acts = data.activity.getOrDefault(me, List.of());
+                JsonArray arr = new JsonArray();
+                for (int i = acts.size() - 1; i >= 0; i--) {
+                    Act a = acts.get(i);
+                    JsonObject j = new JsonObject();
+                    j.addProperty("kind", a.kind);
+                    j.addProperty("from", a.from);
+                    j.addProperty("name", a.name);
+                    if (a.id != null && data.posts.containsKey(a.id)) j.addProperty("id", a.id);
+                    if (a.text != null) j.addProperty("text", a.text);
+                    j.addProperty("ts", a.ts);
+                    j.addProperty("followBack", data.following.getOrDefault(me, Set.of()).contains(a.from));
+                    arr.add(j);
+                }
+                JsonObject o = Conn.msg("g_activity");
+                o.add("items", arr);
+                c.send(o, null);
+            }
+            case "g_bio" -> {
+                String t = f.str("text");
+                if (t == null) t = "";
+                t = t.replace('\n', ' ').trim();
+                if (t.length() > 150) t = t.substring(0, 150);
+                if (t.isEmpty()) data.bios.remove(me); else data.bios.put(me, t);
+                dirty = true;
+                profile(c, me);
+            }
+            case "g_hl_add" -> {
+                Post p = data.posts.get(String.valueOf(f.str("id")));
+                if (p == null || !p.by.equals(me) || !p.story) return;
+                String title = f.str("title");
+                title = title == null || title.isBlank() ? "Highlights" : title.trim();
+                if (title.length() > 20) title = title.substring(0, 20);
+                List<Highlight> mine = data.highlights.computeIfAbsent(me, k -> new ArrayList<>());
+                Highlight h = null;
+                for (Highlight x : mine) if (x.title.equalsIgnoreCase(title)) h = x;
+                if (h == null) {
+                    if (mine.size() >= 20) { c.error("You have too many highlights."); return; }
+                    h = new Highlight();
+                    h.id = UUID.randomUUID().toString();
+                    h.title = title;
+                    mine.add(h);
+                }
+                if (!h.items.contains(p.id) && h.items.size() < 50) h.items.add(p.id);
+                p.hl = true;
+                dirty = true;
+                profile(c, me);
+            }
+            case "g_hl_del" -> {
+                String hid = f.str("id");
+                List<Highlight> mine = data.highlights.getOrDefault(me, new ArrayList<>());
+                mine.removeIf(x -> x.id.equals(hid));
+                // stories no longer in any highlight go when their 24 hours are up
+                Set<String> kept = new HashSet<>();
+                for (Highlight x : mine) kept.addAll(x.items);
+                for (Post p : data.posts.values()) if (p.by.equals(me) && p.hl && !kept.contains(p.id)) p.hl = false;
+                dirty = true;
+                profile(c, me);
+            }
+            case "g_share" -> {
+                // a post sent to someone in a message: tell the post's owner, like Instagram does
+                Post p = data.posts.get(String.valueOf(f.str("id")));
+                if (p != null && !p.by.equals(me)) note(p.by, "share", c, p);
             }
             case "g_search" -> {
                 String q = String.valueOf(f.str("q")).toLowerCase(Locale.ROOT);
@@ -199,7 +293,7 @@ public final class Gram {
         byte[] b = f.data();
         if (data.banned.contains(me)) { c.error("You can't post on Gram."); return; }
         if (b == null || b.length == 0) return;
-        if (b.length > relay.maxImageBytes) { c.error("That photo is too big."); return; }
+        if (b.length > relay.maxImageBytes * (f.json().has("sizes") ? 4 : 1)) { c.error("That photo is too big."); return; }
         long now = System.currentTimeMillis();
         Long last = lastPost.get(me);
         if (last != null && now - last < cooldownS * 1000L) { c.error("Wait a few seconds before posting again."); return; }
@@ -217,10 +311,23 @@ public final class Gram {
             p.video = vid;
             p.vms = f.json().has("vms") ? f.json().get("vms").getAsLong() : 0;
         }
+        // several photos come as one blob with their sizes listed
+        List<byte[]> parts = new ArrayList<>();
+        if (f.json().has("sizes") && p.video == null) {
+            int off = 0;
+            for (var e : f.json().getAsJsonArray("sizes")) {
+                int n = e.getAsInt();
+                if (n <= 0 || off + n > b.length || parts.size() >= 10) break;
+                parts.add(Arrays.copyOfRange(b, off, off + n));
+                off += n;
+            }
+        }
+        if (parts.isEmpty()) parts.add(b);
+        p.pics = parts.size();
         p.bytes = b.length;
         try {
             Files.createDirectories(dir);
-            Files.write(img(p.id), b);
+            for (int k = 0; k < parts.size(); k++) Files.write(img(p.id, k), parts.get(k));
         } catch (Exception e) { c.error("Couldn't save that post."); return; }
         data.posts.put(p.id, p);
         // a player's oldest posts go when they have too many; the oldest of all when space runs out
@@ -241,7 +348,7 @@ public final class Gram {
     private void expireStories() {
         long now = System.currentTimeMillis();
         List<String> old = new ArrayList<>();
-        for (Post p : data.posts.values()) if (p.story && now - p.ts > STORY_MS) old.add(p.id);
+        for (Post p : data.posts.values()) if (p.story && !p.hl && now - p.ts > STORY_MS) old.add(p.id);
         for (String id : old) remove(id);
     }
 
@@ -249,7 +356,9 @@ public final class Gram {
         Post p = data.posts.remove(id);
         if (p == null) return false;
         if (p.video != null) relay.media.delete(p.video);
-        try { Files.deleteIfExists(img(id)); } catch (Exception ignored) {}
+        for (int k = 0; k < Math.max(1, p.pics); k++) try { Files.deleteIfExists(img(id, k)); } catch (Exception ignored) {}
+        for (List<Highlight> hs : data.highlights.values()) for (Highlight h : hs) h.items.remove(id);
+        for (List<Highlight> hs : data.highlights.values()) hs.removeIf(h -> h.items.isEmpty());
         dirty = true;
         return true;
     }
@@ -283,6 +392,19 @@ public final class Gram {
         o.addProperty("following", data.following.getOrDefault(who, Set.of()).size());
         o.addProperty("isFollowing", data.following.getOrDefault(me, Set.of()).contains(who));
         o.addProperty("followsYou", data.following.getOrDefault(who, Set.of()).contains(me));
+        o.addProperty("bio", data.bios.getOrDefault(who, ""));
+        JsonArray hls = new JsonArray();
+        for (Highlight h : data.highlights.getOrDefault(who, List.of())) {
+            JsonObject hj = new JsonObject();
+            hj.addProperty("id", h.id);
+            hj.addProperty("title", h.title);
+            JsonArray items = new JsonArray();
+            for (String pid : h.items) { Post hp = data.posts.get(pid); if (hp != null) items.add(meta(hp, me)); }
+            if (items.isEmpty()) continue;
+            hj.add("items", items);
+            hls.add(hj);
+        }
+        o.add("highlights", hls);
         JsonArray arr = new JsonArray();
         List<Post> list = new ArrayList<>();
         for (Post p : data.posts.values()) if (p.by.equals(who) && !p.story) list.add(p);
@@ -318,6 +440,7 @@ public final class Gram {
         o.addProperty("ts", p.ts);
         o.addProperty("story", p.story);
         if (p.video != null) { o.addProperty("video", p.video); o.addProperty("vms", p.vms); }
+        if (p.pics > 1) o.addProperty("pics", p.pics);
         o.addProperty("likes", p.likes.size());
         o.addProperty("liked", p.likes.contains(me));
         o.addProperty("comments", p.comments.size());
@@ -335,6 +458,19 @@ public final class Gram {
 
     /** tells someone (if they're online) about a like / comment / follow */
     private void note(String to, String kind, Conn from, Post p) {
+        Act a = new Act();
+        a.kind = kind;
+        a.from = from.uuid;
+        a.name = from.name;
+        a.id = p == null ? null : p.id;
+        a.ts = System.currentTimeMillis();
+        if (kind.equals("comment") && p != null && !p.comments.isEmpty()) a.text = p.comments.get(p.comments.size() - 1).text;
+        List<Act> acts = data.activity.computeIfAbsent(to, k -> new ArrayList<>());
+        // a like taken back and given again doesn't pile up
+        acts.removeIf(x -> x.kind.equals(kind) && x.from.equals(a.from) && Objects.equals(x.id, a.id) && !kind.equals("comment"));
+        acts.add(a);
+        while (acts.size() > 100) acts.remove(0);
+        dirty = true;
         Conn t = relay.online.get(to);
         if (t == null) return;
         JsonObject o = Conn.msg("g_note");

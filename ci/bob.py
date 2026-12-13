@@ -62,7 +62,12 @@ def run():
             later(1.2, lambda: send({'t': 'msg', 'to': other, 'id': str(uuid.uuid4()), 'text': 'look at this sunset'}, PHOTO))
         elif t == 'msg':
             frm, text = o['from'], o.get('text', '')
-            if text == 'call me':
+            if text.startswith('instacraft://post/'):
+                pid = text[len('instacraft://post/'):]
+                later(0.5, lambda: send({'t': 'g_like', 'id': pid, 'on': True}))
+                later(0.8, lambda: send({'t': 'g_comment', 'id': pid, 'text': 'this is so clean'}))
+                later(1.1, lambda: send({'t': 'g_follow', 'uuid': frm, 'on': True}))
+            elif text == 'call me':
                 cid = str(uuid.uuid4())
                 call['id'] = None
                 later(1.0, lambda: send({'t': 'call', 'to': frm, 'callId': cid, 'video': True}))

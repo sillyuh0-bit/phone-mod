@@ -18,6 +18,7 @@ import dev.phonemod.phone.ui.Theme;
 import net.minecraft.resources.Identifier;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,7 +33,8 @@ import java.util.UUID;
  * saving posts and following people.
  */
 public final class GramApp extends BaseApp {
-    private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST, EDIT }
+    private enum View { FEED, SEARCH, REELS, PICK, CAPTION, PROFILE, POST, EDIT, ACTIVITY, DMS, CHAT }
+    public static GramApp INSTANCE;
     private static final int RED = 0xFFFF3040, BLUE = 0xFF0095F6;
     /** the bottom bar's height: its buttons sit above the bottom strip, which is the phone's home bar */
     private static final int TAB = 44;
@@ -70,25 +72,59 @@ public final class GramApp extends BaseApp {
     private boolean profileReels;
     private Video.Player preview;
 
+    // carousels: which photo each post shows, and a sideways swipe in progress
+    private final Map<String, Integer> carIdx = new HashMap<>();
+    private final List<Object[]> carRects = new ArrayList<>(); // id, y, h, pics
+    private String carPost;
+    private double carPressX, carPressY;
+    private float carDrag;
+    private boolean carDragging;
+    // sharing a post to friends
+    private Post sharing;
+    private final Set<String> sharedTo = new HashSet<>();
+    private long shareAt;
+    // posting several photos, and filters
+    private boolean multi;
+    private final List<Path> pickedMany = new ArrayList<>();
+    private int filter;
+    private final Map<String, DynImage> filterThumbs = new HashMap<>();
+    private final Set<String> filterBusy = new HashSet<>();
+    private int captionPage;
+    // highlights and bio
+    private GramClient.Highlight viewingHighlight;
+    private boolean hlSheet;
+    private final TextField hlTitle = new TextField("New highlight name");
+    private final TextField bioField = new TextField("Add a bio");
+    private String bioWas = "";
+    // DMs
+    private String dmWith;
+    private final TextField dmInput = new TextField("Message...");
+    private int dmLastCount = -1;
+
     public GramApp() {
         super("gram", "Instacraft");
         comment.onSubmit = t -> { if (opened != null && !t.isBlank()) { GramClient.comment(opened, t); comment.text = ""; } };
         searchField.onSubmit = GramClient::search;
+        dmInput.onSubmit = t -> { if (dmWith != null && !t.isBlank()) { Net.sendText(dmWith, t.trim()); dmInput.text = ""; Sounds.play(Sounds.SEND); } };
+        hlTitle.onSubmit = t -> addToHighlight(t);
+        hlTitle.maxLength = 20;
+        bioField.maxLength = 150;
+        INSTANCE = this;
     }
 
     @Override public String description() { return "Share photos and videos with friends"; }
 
-    @Override public boolean typing() { return caption.focused || comment.focused || searchField.focused; }
+    @Override public boolean typing() { return caption.focused || comment.focused || searchField.focused || dmInput.focused || hlTitle.focused || bioField.focused; }
 
     @Override public boolean lightStatusBar() { return view == View.REELS || storyUser != null || Theme.dark(); }
 
     @Override protected int pageDepth() {
-        return switch (view) { case FEED, SEARCH, REELS -> 0; case PICK, PROFILE -> 1; case CAPTION, POST, EDIT -> 2; };
+        return switch (view) { case FEED, SEARCH, REELS -> 0; case PICK, PROFILE, ACTIVITY, DMS -> 1; case CAPTION, POST, EDIT, CHAT -> 2; };
     }
 
     @Override protected Object pageKey() {
         View v = view == View.SEARCH || view == View.REELS ? View.FEED : view;
-        return v + ":" + profileOf + ":" + (opened == null ? "" : opened.id);
+        return v + ":" + profileOf + ":" + (opened == null ? "" : opened.id) + ":" + dmWith;
     }
 
     @Override
@@ -101,8 +137,12 @@ public final class GramApp extends BaseApp {
 
     @Override
     public boolean back() {
-        if (storyUser != null) { storyUser = null; return true; }
+        if (sharing != null) { sharing = null; return true; }
+        if (hlSheet) { hlSheet = false; hlTitle.focused = false; return true; }
+        if (storyUser != null) { storyUser = null; viewingHighlight = null; return true; }
         switch (view) {
+            case ACTIVITY, DMS -> { tab(View.FEED); return true; }
+            case CHAT -> { view = View.DMS; dmWith = null; dmInput.focused = false; return true; }
             case CAPTION -> { view = View.PICK; return true; }
             case EDIT -> { view = View.PROFILE; return true; }
             case PICK, SEARCH, REELS -> { tab(View.FEED); return true; }
@@ -135,6 +175,7 @@ public final class GramApp extends BaseApp {
     @Override
     protected void draw(G g, int mx, int my, float pt) {
         if (GramClient.justPosted) { GramClient.justPosted = false; tab(View.FEED); }
+        carRects.clear();
         wantVideo = null;
         background(g);
         switch (view) {
@@ -146,9 +187,13 @@ public final class GramApp extends BaseApp {
             case PROFILE -> drawProfile(g);
             case POST -> drawPost(g);
             case EDIT -> drawEdit(g);
+            case ACTIVITY -> drawActivity(g);
+            case DMS -> drawDms(g);
+            case CHAT -> drawChat(g);
         }
         if (view == View.FEED || view == View.SEARCH || view == View.PROFILE || view == View.REELS) drawTabs(g);
         if (storyUser != null) drawStory(g);
+        if (sharing != null) drawShare(g);
         // switching tabs: a quick fade in
         float t = (System.currentTimeMillis() - tabAt) / 180f;
         if (t < 1f) g.fill(0, 0, G.W, G.H, ((int) ((1 - t) * 255) << 24) | (view == View.REELS ? 0 : Theme.bg() & 0xFFFFFF));
@@ -310,8 +355,16 @@ public final class GramApp extends BaseApp {
         g.fill(0, 0, G.W, top, Theme.bg());
         g.image(LOGO, 10, App.STATUS + 3, 72, 16, 512, 115, Theme.text());
         g.image(Ids.of("textures/ui/heart_line.png"), G.W - 42, App.STATUS + 5, 13, 13, 64, 64, Theme.text());
+        if (GramClient.unreadActivity > 0) g.circle(G.W - 30, App.STATUS + 6, 3, RED);
+        hit(G.W - 48, App.STATUS, 22, 22, () -> { tab(View.ACTIVITY); GramClient.loadActivity(); });
         g.image(Ids.of("textures/ui/send.png"), G.W - 21, App.STATUS + 5, 13, 13, 64, 64, Theme.text());
-        hit(G.W - 26, App.STATUS, 26, 22, () -> Phone.get().open("messages"));
+        int unreadDms = 0;
+        for (var t : dev.phonemod.phone.data.PhoneData.get().threads.values()) unreadDms += t.unread;
+        if (unreadDms > 0) {
+            g.circle(G.W - 9, App.STATUS + 6, 5, RED);
+            g.center(String.valueOf(Math.min(9, unreadDms)), G.W - 9, App.STATUS + 3, 0xFFFFFFFF, 0.45f);
+        }
+        hit(G.W - 26, App.STATUS, 26, 22, () -> tab(View.DMS));
         g.hline(0, top - 1, G.W, Theme.line());
     }
 
@@ -382,7 +435,23 @@ public final class GramApp extends BaseApp {
                 Video.Player pl = videoFor(p, sound);
                 if (pl != null && pl.image() != null) { pl.draw(g, 0, y, G.W, ph, true); drewVideo = true; }
             }
-            if (!drewVideo) {
+            if (!drewVideo && p.pics > 1) {
+                // a carousel: swipe sideways through the photos
+                int idx = carIdx.getOrDefault(p.id, 0);
+                float off = p.id.equals(carPost) && carDragging ? carDrag : 0;
+                g.clip(0, Math.max(y, viewTop), G.W, Math.min(ph, viewBottom - Math.max(y, viewTop)));
+                for (int k = Math.max(0, idx - 1); k <= Math.min(p.pics - 1, idx + 1); k++) {
+                    int x = Math.round((k - idx) * G.W + off);
+                    if (x <= -G.W || x >= G.W) continue;
+                    DynImage pic = GramClient.image(p.id, k);
+                    if (pic != null) g.cover(pic.id, x, y, G.W, ph, pic.width(), pic.height());
+                    else g.fill(x, y, G.W, ph, Theme.bg2());
+                }
+                g.unclip();
+                g.round(G.W - 30, y + 8, 22, 11, 5, 0x99000000);
+                g.center((idx + 1) + "/" + p.pics, G.W - 19, y + 10, 0xFFFFFFFF, 0.45f);
+                carRects.add(new Object[]{p.id, y, ph, p.pics});
+            } else if (!drewVideo) {
                 if (img != null) g.cover(img.id, 0, y, G.W, ph, img.width(), img.height());
                 else g.fill(0, y, G.W, ph, Theme.bg2());
             }
@@ -417,7 +486,13 @@ public final class GramApp extends BaseApp {
             g.image(Ids.of("textures/ui/comment.png"), 31, y + 5, 13, 13, 64, 64, Theme.text());
             hit(26, Math.max(y, viewTop), 22, 22, () -> openPost(p));
             g.image(Ids.of("textures/ui/send.png"), 53, y + 5, 13, 13, 64, 64, Theme.text());
-            hit(48, Math.max(y, viewTop), 22, 22, () -> Phone.get().open("messages"));
+            hit(48, Math.max(y, viewTop), 22, 22, () -> openShare(p));
+            if (p.pics > 1) {
+                // the dots under a carousel
+                int idx = carIdx.getOrDefault(p.id, 0), n = Math.min(p.pics, 10);
+                int dx = G.W / 2 - (n * 6) / 2;
+                for (int k = 0; k < n; k++) g.circle(dx + k * 6 + 2, y + 11, k == idx ? 2 : 1, k == idx ? BLUE : Theme.sub());
+            }
             boolean sv = saved.contains(p.id);
             g.image(Ids.of("textures/ui/bookmark.png"), G.W - 22, y + 5, 12, 12, 64, 64, Theme.text());
             if (sv) g.fill(G.W - 19, y + 7, 6, 7, Theme.text());
@@ -573,6 +648,7 @@ public final class GramApp extends BaseApp {
             g.center(String.valueOf(p.comments), rx, ry + 41, 0xFFFFFFFF, 0.45f);
             hit(rx - 12, ry + 20, 24, 30, () -> openPost(p));
             g.image(Ids.of("textures/ui/send.png"), rx - 7, ry + 56, 14, 14, 64, 64, 0xFFFFFFFF);
+            hit(rx - 12, ry + 52, 24, 24, () -> openShare(p));
             heartBurst(g, p, Math.round(y), h);
             if (cur && player != null && player.ready) {
                 if (!player.playing()) {
@@ -665,6 +741,9 @@ public final class GramApp extends BaseApp {
         bold(g, pr.name, 12, y, Theme.text(), 0.62f);
         y += 10;
         if (pr.followsYou && !mine) { g.text("Follows you", 12, y, Theme.sub(), 0.5f); y += 9; }
+        if (pr.bio != null && !pr.bio.isEmpty()) {
+            for (String l : g.wrap(pr.bio, G.W - 24, 0.55f)) { g.text(l, 12, y, Theme.text(), 0.55f); y += 9; }
+        }
         y += 4;
         int bw = (G.W - 30) / 2;
         if (mine) {
@@ -682,6 +761,42 @@ public final class GramApp extends BaseApp {
             });
         }
         y += 24;
+        // story highlights: circles you tap to watch; yours has a New one
+        if (!pr.highlights.isEmpty() || mine) {
+            int hx = 10;
+            for (GramClient.Highlight h : pr.highlights) {
+                int cx = hx + 18, cy = y + 17;
+                g.circle(cx, cy, 17, Theme.line());
+                g.circle(cx, cy, 16, Theme.bg());
+                Post cover = h.items.get(0);
+                DynImage ci = GramClient.image(cover.id);
+                if (ci != null) {
+                    g.clip(cx - 14, Math.max(cy - 14, top), 28, 28);
+                    g.cover(ci.id, cx - 14, cy - 14, 28, 28, ci.width(), ci.height());
+                    g.unclip();
+                    g.image(MASK, cx - 14, cy - 14, 28, 28, 256, 256, Theme.bg());
+                } else g.circle(cx, cy, 14, Theme.bg2());
+                g.center(g.ellipsize(h.title, 40, 0.45f), cx, y + 38, Theme.text(), 0.45f);
+                final GramClient.Highlight fh = h;
+                final GramClient.Profile fpr = pr;
+                hit(hx, Math.max(y, top), 36, 44, () -> openHighlight(fpr, fh));
+                hx += 44;
+                if (hx > G.W - 40) break;
+            }
+            if (mine && hx <= G.W - 40) {
+                int cx = hx + 18, cy = y + 17;
+                g.circle(cx, cy, 16, Theme.line());
+                g.circle(cx, cy, 15, Theme.bg());
+                g.center("+", cx, cy - 6, Theme.text(), 1.1f);
+                g.center("New", cx, y + 38, Theme.text(), 0.45f);
+                hit(hx, Math.max(y, top), 36, 44, () -> {
+                    GramClient.StoryUser myStory = storyOf(me());
+                    if (myStory != null) { openStory(myStory); hlSheet = true; hlTitle.text = ""; }
+                    else Phone.get().notify("Instacraft", "Add a story first, then save it to a highlight", null, "gram", null);
+                });
+            }
+            y += 50;
+        }
         int half = G.W / 2;
         g.image(Ids.of("textures/ui/grid.png"), half / 2f - 5, y + 3, 10, 10, 64, 64, profileReels ? Theme.sub() : Theme.text());
         g.image(Ids.of("textures/ui/reels.png"), half + half / 2f - 5, y + 3, 10, 10, 64, 64, profileReels ? Theme.text() : Theme.sub());
@@ -797,11 +912,31 @@ public final class GramApp extends BaseApp {
                 DynImage img = Images.file(p, 256);
                 if (img != null) g.cover(img.id, x, cy, cell, cell, img.width(), img.height());
                 else g.fill(x, cy, cell, cell, Theme.bg2());
-                if (Video.isVideo(p)) {
+                boolean vid = Video.isVideo(p);
+                if (vid) {
                     long ms = Video.durationMs(p);
                     g.right(ms / 60000 + ":" + String.format("%02d", (ms / 1000) % 60), x + cell - 3, cy + cell - 9, 0xFFFFFFFF, 0.45f);
                 }
-                hit(x, Math.max(cy, top), cell, cell, () -> { picked = p; caption.text = ""; view = View.CAPTION; });
+                if (multi) {
+                    int n = pickedMany.indexOf(p);
+                    if (vid) g.fill(x, cy, cell, cell, 0x88000000);
+                    else if (n >= 0) {
+                        g.fill(x, cy, cell, cell, 0x55FFFFFF);
+                        g.circle(x + cell - 8, cy + 8, 6, BLUE);
+                        g.center(String.valueOf(n + 1), x + cell - 8, cy + 5, 0xFFFFFFFF, 0.5f);
+                    } else {
+                        g.circle(x + cell - 8, cy + 8, 6, 0xCCFFFFFF);
+                        g.circle(x + cell - 8, cy + 8, 5, 0x55000000);
+                    }
+                }
+                hit(x, Math.max(cy, top), cell, cell, () -> {
+                    if (multi) {
+                        if (vid) return;
+                        if (!pickedMany.remove(p) && pickedMany.size() < 10) pickedMany.add(p);
+                        return;
+                    }
+                    picked = p; pickedMany.clear(); caption.text = ""; filter = 0; captionPage = 0; view = View.CAPTION;
+                });
             }
             contentHeight = ((photos.size() + 3) / 4) * (cell + 1) + 10;
             g.unclip();
@@ -810,6 +945,39 @@ public final class GramApp extends BaseApp {
         g.text("×", 10, App.STATUS + 3, Theme.text(), 1.2f);
         hit(0, App.STATUS, 30, 22, () -> tab(View.FEED));
         g.center(asStory ? "Add to story" : "New post", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
+        if (!asStory) {
+            if (multi && !pickedMany.isEmpty()) {
+                g.right("Next", G.W - 10, App.STATUS + 6, BLUE, 0.7f);
+                hit(G.W - 40, App.STATUS, 40, 22, () -> {
+                    picked = pickedMany.get(0); caption.text = ""; filter = 0; captionPage = 0; view = View.CAPTION;
+                });
+            } else {
+                // select several photos for one post you swipe through
+                g.round(G.W - 52, App.STATUS + 3, 44, 14, 7, multi ? BLUE : Theme.field());
+                g.center(multi ? "Cancel" : "Select", G.W - 30, App.STATUS + 6, multi ? 0xFFFFFFFF : Theme.text(), 0.5f);
+                hit(G.W - 54, App.STATUS, 48, 20, () -> { multi = !multi; pickedMany.clear(); });
+            }
+        }
+    }
+
+    /** a filtered copy of a photo, small for the filter strip or big for the preview (made in the background) */
+    private DynImage filtered(Path p, int f, int size) {
+        String key = p + "|" + f + "|" + size;
+        DynImage d = filterThumbs.get(key);
+        if (d != null && d.ready()) return d;
+        if (filterBusy.add(key)) {
+            Images.WORKER.submit(() -> {
+                try {
+                    Images.Pixels px = Images.pixels(Images.fit(Images.decode(java.nio.file.Files.readAllBytes(p)), size));
+                    Images.Pixels out = dev.phonemod.phone.media.Filters.apply(px, f);
+                    net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                        DynImage img = filterThumbs.computeIfAbsent(key, k -> new DynImage("gram_filter", true));
+                        img.set(out.argb(), out.w(), out.h());
+                    });
+                } catch (Exception e) { System.err.println("[phone] filter preview failed: " + e); }
+            });
+        }
+        return null;
     }
 
     private void drawCaption(G g) {
@@ -820,11 +988,33 @@ public final class GramApp extends BaseApp {
             preview.update();
             g.fill(20, top, size, size, 0xFF000000);
             preview.draw(g, 20, top, size, size, true);
-        } else {
-            DynImage img = picked == null ? null : Images.file(picked, 1080);
+        } else if (picked != null) {
+            Path shown = pickedMany.isEmpty() ? picked : pickedMany.get(Math.min(captionPage, pickedMany.size() - 1));
+            DynImage img = filter == 0 ? Images.file(shown, 1080) : filtered(shown, filter, 540);
+            if (img == null && filter != 0) img = Images.file(shown, 1080);
             if (img != null) g.cover(img.id, 20, top, size, size, img.width(), img.height());
+            if (pickedMany.size() > 1) {
+                // more than one photo: arrows to look through them
+                g.round(G.W - 50, top + 6, 24, 11, 5, 0x99000000);
+                g.center((captionPage + 1) + "/" + pickedMany.size(), G.W - 38, top + 8, 0xFFFFFFFF, 0.45f);
+                if (captionPage > 0) { g.circle(30, top + size / 2, 7, 0x88000000); g.center("<", 30, top + size / 2f - 4, 0xFFFFFFFF, 0.7f); hit(20, top, 30, size, () -> captionPage--); }
+                if (captionPage < pickedMany.size() - 1) { g.circle(G.W - 30, top + size / 2, 7, 0x88000000); g.center(">", G.W - 30, top + size / 2f - 4, 0xFFFFFFFF, 0.7f); hit(G.W - 50, top, 30, size, () -> captionPage++); }
+            }
+            // the filter strip (photos only)
+            int fy = top + size + 4, tw = 30;
+            for (int i = 0; i < dev.phonemod.phone.media.Filters.NAMES.length; i++) {
+                int fx = 8 + i * (tw + 3);
+                if (fx + tw > G.W) break;
+                DynImage th = i == 0 ? Images.file(shown, 256) : filtered(shown, i, 96);
+                if (th != null) g.cover(th.id, fx, fy, tw, tw, th.width(), th.height());
+                else g.fill(fx, fy, tw, tw, Theme.bg2());
+                if (i == filter) { g.fill(fx, fy - 1, tw, 1, Theme.text()); g.fill(fx, fy + tw, tw, 1, Theme.text()); }
+                g.center(dev.phonemod.phone.media.Filters.NAMES[i], fx + tw / 2f, fy + tw + 3, i == filter ? Theme.text() : Theme.sub(), 0.38f);
+                final int fi = i;
+                hit(fx, fy, tw, tw + 10, () -> filter = fi);
+            }
         }
-        int y = top + size + 8;
+        int y = top + size + (picked != null && !Video.isVideo(picked) ? 52 : 8);
         if (!asStory) caption.render(g, 12, y, G.W - 24, 18, 0.65f);
         else g.text("Your story shows for 24 hours.", 12, y + 4, Theme.sub(), 0.6f);
         y += 24;
@@ -836,7 +1026,10 @@ public final class GramApp extends BaseApp {
         hit(0, y, G.W, 22, () -> asStory = !asStory);
         button(g, "Share", 12, G.H - 42, G.W - 24, 20, BLUE, 0xFFFFFFFF, () -> {
             if (picked == null) return;
-            GramClient.post(picked, caption.text.trim(), asStory);
+            if (!pickedMany.isEmpty() && !asStory) GramClient.postMulti(new ArrayList<>(pickedMany), caption.text.trim(), filter);
+            else GramClient.post(picked, caption.text.trim(), asStory, filter);
+            pickedMany.clear();
+            multi = false;
             caption.focused = false;
             tab(View.FEED);
             Sounds.play(Sounds.SEND);
@@ -849,8 +1042,60 @@ public final class GramApp extends BaseApp {
 
     // ---- stories
 
+    private float pausedT;
+    private Post hlPost;
+
+    private void openHighlight(GramClient.Profile pr, GramClient.Highlight h) {
+        GramClient.StoryUser su = new GramClient.StoryUser();
+        su.uuid = pr.uuid;
+        su.name = h.title;
+        su.items.addAll(h.items);
+        openStory(su);
+        viewingHighlight = h;
+    }
+
+    /** pick a highlight to keep this story in, or name a new one */
+    private void drawHighlightSheet(G g, Post p) {
+        if (hlPost == null) hlPost = p;
+        g.fill(0, 0, G.W, G.H, 0x88000000);
+        hit(0, 0, G.W, G.H, () -> { hlSheet = false; hlTitle.focused = false; });
+        GramClient.Profile mine = GramClient.profiles.get(me());
+        List<GramClient.Highlight> hls = mine == null ? List.of() : mine.highlights;
+        int sh = 86 + Math.min(4, hls.size()) * 20;
+        int sy = G.H - sh;
+        g.round(0, sy, G.W, sh + 10, 12, Theme.bg());
+        hit(0, sy, G.W, sh, () -> {});
+        g.center("Add to highlight", G.W / 2f, sy + 8, Theme.text(), 0.7f);
+        int y = sy + 22;
+        for (int i = 0; i < Math.min(4, hls.size()); i++) {
+            GramClient.Highlight h = hls.get(i);
+            g.text(h.title, 16, y + 5, Theme.text(), 0.65f);
+            g.right("Add", G.W - 16, y + 5, BLUE, 0.6f);
+            final String title = h.title;
+            hit(0, y, G.W, 20, () -> addToHighlight(title));
+            y += 20;
+        }
+        hlTitle.render(g, 12, y + 4, G.W - 70, 18, 0.62f);
+        button(g, "Create", G.W - 54, y + 5, 42, 16, BLUE, 0xFFFFFFFF, () -> addToHighlight(hlTitle.text));
+    }
+
+    private void addToHighlight(String title) {
+        Post p = hlPost;
+        if (p == null && storyUser != null) p = storyUser.items.get(Math.min(storyIndex, storyUser.items.size() - 1));
+        if (p == null) return;
+        String t = title == null || title.isBlank() ? "Highlights" : title.trim();
+        GramClient.addHighlight(p, t);
+        hlSheet = false;
+        hlTitle.focused = false;
+        hlPost = null;
+        Sounds.play(Sounds.TAP, 1.3f, 0.4f);
+        Phone.get().notify("Instacraft", "Added to " + t, null, "gram", null);
+    }
+
     private void openStory(GramClient.StoryUser s) {
         if (s.items.isEmpty()) return;
+        viewingHighlight = null;
+        hlPost = null;
         storyUser = s;
         storyIndex = 0;
         storyAt = storyOpenAt = System.currentTimeMillis();
@@ -863,12 +1108,14 @@ public final class GramApp extends BaseApp {
         long now = System.currentTimeMillis();
         Post p = s.items.get(Math.min(storyIndex, s.items.size() - 1));
         long len = p.video != null && p.vms > 0 ? p.vms : 5000;
+        if (hlSheet) storyAt = now - Math.round(Math.min(0.99f, pausedT) * len); // paused while choosing
         float t = (now - storyAt) / (float) len;
+        pausedT = t;
         if (t >= 1f) {
             storyIndex++;
             storyAt = now;
             t = 0;
-            if (storyIndex >= s.items.size()) { storyUser = null; return; }
+            if (storyIndex >= s.items.size()) { storyUser = null; viewingHighlight = null; return; }
             p = s.items.get(storyIndex);
         }
         // opens growing out of the middle
@@ -905,13 +1152,35 @@ public final class GramApp extends BaseApp {
         g.text(shortAgo(p.ts), 32 + g.width(s.name, 0.6f, false), App.STATUS + 9, 0xBBFFFFFF, 0.55f);
         g.right("×", G.W - 10, App.STATUS + 8, 0xFFFFFFFF, 1.1f);
         pose.popMatrix();
-        hit(G.W - 26, App.STATUS + 4, 26, 22, () -> storyUser = null);
+        hit(G.W - 26, App.STATUS + 4, 26, 22, () -> { storyUser = null; viewingHighlight = null; });
         hit(0, App.STATUS + 26, G.W / 3, G.H, () -> { storyIndex = Math.max(0, storyIndex - 1); storyAt = System.currentTimeMillis(); });
         hit(G.W / 3, App.STATUS + 26, G.W - G.W / 3, G.H, () -> {
             storyIndex++;
             storyAt = System.currentTimeMillis();
-            if (storyIndex >= s.items.size()) storyUser = null;
+            if (storyIndex >= s.items.size()) { storyUser = null; viewingHighlight = null; }
         });
+        // your own story: keep it in a highlight; your own highlight: remove it
+        if (s.uuid.equals(me()) && !hlSheet) {
+            int by = G.H - 40;
+            final Post cur = p;
+            if (viewingHighlight == null) {
+                g.circle(G.W / 2, by, 12, 0x66000000);
+                g.image(Ids.of("textures/ui/heart_line.png"), G.W / 2f - 6, by - 6, 12, 12, 64, 64, 0xFFFFFFFF);
+                g.center("Highlight", G.W / 2f, by + 14, 0xFFFFFFFF, 0.45f);
+                hit(G.W / 2 - 20, by - 14, 40, 34, () -> { hlSheet = true; hlTitle.text = ""; hlPost = cur; });
+            } else {
+                final GramClient.Highlight vh = viewingHighlight;
+                g.round(G.W / 2 - 40, by - 8, 80, 16, 8, 0x66000000);
+                g.center("Remove highlight", G.W / 2f, by - 4, 0xFFFFFFFF, 0.5f);
+                hit(G.W / 2 - 40, by - 8, 80, 16, () -> {
+                    GramClient.deleteHighlight(vh.id);
+                    storyUser = null;
+                    viewingHighlight = null;
+                    Phone.get().notify("Instacraft", "Highlight removed", null, "gram", null);
+                });
+            }
+        }
+        if (hlSheet) drawHighlightSheet(g, p);
     }
 
     // ---- edit profile: pick a photo (or video frame) and crop it into the circle
@@ -926,6 +1195,10 @@ public final class GramApp extends BaseApp {
     private int cropX, cropY, cropS, sliderX, sliderY, sliderW;
 
     private void openEdit() {
+        GramClient.Profile mp = GramClient.profiles.get(me());
+        bioWas = mp == null || mp.bio == null ? "" : mp.bio;
+        bioField.text = bioWas;
+        bioField.focused = false;
         view = View.EDIT;
         editPick = null;
         zoom = zoomShown = 1f;
@@ -1000,8 +1273,12 @@ public final class GramApp extends BaseApp {
             });
             sliderY = cropY + 124;
         }
+        // bio
+        int bioY = sliderY + 12;
+        g.text("Bio", 12, bioY + 5, Theme.sub(), 0.55f);
+        bioField.render(g, 32, bioY, G.W - 44, 18, 0.6f);
         // the camera roll
-        int gridTop = sliderY + 14;
+        int gridTop = bioY + 26;
         g.hline(0, gridTop - 4, G.W, Theme.line());
         List<Path> photos = Photos.list();
         viewTop = gridTop;
@@ -1032,8 +1309,15 @@ public final class GramApp extends BaseApp {
         g.text("Cancel", 8, App.STATUS + 6, Theme.text(), 0.65f);
         hit(0, App.STATUS, 40, 22, this::back);
         g.center("Edit profile", G.W / 2f, App.STATUS + 6, Theme.text(), 0.75f);
-        g.right("Done", G.W - 8, App.STATUS + 6, editPick == null ? 0x880095F6 : BLUE, 0.7f);
+        boolean bioChanged = !bioField.text.trim().equals(bioWas);
+        g.right("Done", G.W - 8, App.STATUS + 6, editPick == null && !bioChanged ? 0x880095F6 : BLUE, 0.7f);
         hit(G.W - 40, App.STATUS, 40, 22, () -> {
+            bioField.focused = false;
+            if (!bioField.text.trim().equals(bioWas)) {
+                GramClient.setBio(bioField.text.trim());
+                bioWas = bioField.text.trim();
+                if (editPick == null) { Phone.get().notify("Instacraft", "Bio updated", null, "gram", null); view = View.PROFILE; return; }
+            }
             if (editPick == null) { back(); return; }
             dev.phonemod.phone.media.Avatars.setMine(editPick, zoom, fx, fy);
             Sounds.play(Sounds.SEND);
@@ -1044,10 +1328,300 @@ public final class GramApp extends BaseApp {
         g.hline(0, top - 1, G.W, Theme.line());
     }
 
+    // ---- sharing a post
+
+    private void openShare(Post p) {
+        sharing = p;
+        sharedTo.clear();
+        shareAt = System.currentTimeMillis();
+        Sounds.play(Sounds.TAP, 1.2f, 0.3f);
+    }
+
+    /** the share sheet: your friends, each with a Send button */
+    private void drawShare(G g) {
+        hits.clear();
+        float e = Math.min(1f, (System.currentTimeMillis() - shareAt) / 220f);
+        e = 1 - (1 - e) * (1 - e) * (1 - e);
+        g.fill(0, 0, G.W, G.H, ((int) (0x88 * e) << 24));
+        hit(0, 0, G.W, G.H, () -> sharing = null);
+        List<dev.phonemod.phone.data.PhoneData.Person> friends = new ArrayList<>(dev.phonemod.phone.data.PhoneData.get().contacts.values());
+        int sh = Math.min(G.H - 80, 70 + Math.max(1, friends.size()) * 26);
+        int sy = G.H - Math.round(sh * e);
+        g.round(0, sy, G.W, sh + 12, 12, Theme.bg());
+        hit(0, sy, G.W, sh, () -> {});
+        g.round(G.W / 2 - 14, sy + 5, 28, 3, 1, Theme.line());
+        g.center("Share", G.W / 2f, sy + 13, Theme.text(), 0.75f);
+        DynImage img = GramClient.image(sharing.id);
+        if (img != null) g.cover(img.id, 12, sy + 28, 24, 24, img.width(), img.height());
+        g.text(g.ellipsize(sharing.name + (sharing.cap == null || sharing.cap.isEmpty() ? "" : ": " + sharing.cap), G.W - 54, 0.55f), 42, sy + 37, Theme.sub(), 0.55f);
+        int y = sy + 60;
+        if (friends.isEmpty()) g.center("Add friends in Contacts to send them posts.", G.W / 2f, y + 6, Theme.sub(), 0.55f);
+        for (var f : friends) {
+            if (y > G.H - 30) break;
+            face(g, f.uuid, f.name, 12, y, 20);
+            g.text(g.ellipsize(f.name, G.W - 100, 0.65f), 40, y + 6, Theme.text(), 0.65f);
+            boolean sent = sharedTo.contains(f.uuid);
+            final String u = f.uuid;
+            final Post sp = sharing;
+            button(g, sent ? "Sent" : "Send", G.W - 56, y + 3, 44, 14, sent ? Theme.field() : BLUE, sent ? Theme.text() : 0xFFFFFFFF, () -> {
+                if (sharedTo.add(u)) { GramClient.share(sp, u); Sounds.play(Sounds.SEND); }
+            });
+            y += 26;
+        }
+    }
+
+    // ---- activity
+
+    private void drawActivity(G g) {
+        int top = App.STATUS + 22;
+        viewTop = top;
+        viewBottom = G.H - TAB;
+        int y = top + 4 - (int) scroll;
+        g.clip(0, top, G.W, viewBottom - top);
+        if (!GramClient.activityLoaded) spinner(g, G.W / 2, top + 30);
+        else if (GramClient.activity.isEmpty()) {
+            g.center("No activity yet", G.W / 2f, top + 30, Theme.text(), 0.7f);
+            g.center("Likes, comments and follows show up here.", G.W / 2f, top + 44, Theme.sub(), 0.5f);
+        }
+        String section = null;
+        for (GramClient.Act a : GramClient.activity) {
+            long age = System.currentTimeMillis() - a.ts();
+            String sec = age < 86_400_000L ? "Today" : age < 7 * 86_400_000L ? "This week" : "Earlier";
+            if (!sec.equals(section)) {
+                section = sec;
+                if (visible(y, 14)) bold(g, sec, 12, y + 3, Theme.text(), 0.65f);
+                y += 16;
+            }
+            String verb = switch (String.valueOf(a.kind())) {
+                case "like" -> " liked your post.";
+                case "comment" -> " commented: " + (a.text() == null ? "" : a.text());
+                case "share" -> " shared your post.";
+                default -> " started following you.";
+            };
+            List<String> lines = g.wrap(a.name() + verb + "  " + shortAgo(a.ts()), G.W - 100, 0.55f);
+            int h = Math.max(28, 8 + lines.size() * 9);
+            if (visible(y, h)) {
+                ringedFace(g, a.from(), a.name(), 12, y + 4, 20);
+                int ly = y + h / 2 - lines.size() * 9 / 2;
+                for (int i = 0; i < lines.size(); i++) {
+                    String l = lines.get(i);
+                    if (i == 0 && l.startsWith(a.name())) {
+                        bold(g, a.name(), 40, ly, Theme.text(), 0.55f);
+                        g.text(l.substring(a.name().length()), 40.4f + g.width(a.name(), 0.55f, false), ly, Theme.text(), 0.55f);
+                    } else g.text(l, 40, ly, Theme.text(), 0.55f);
+                    ly += 9;
+                }
+                if (a.postId() != null) {
+                    DynImage th = GramClient.image(a.postId());
+                    if (th != null) g.cover(th.id, G.W - 34, y + 4, 22, 22, th.width(), th.height());
+                    else g.fill(G.W - 34, y + 4, 22, 22, Theme.bg2());
+                } else if ("follow".equals(a.kind())) {
+                    GramClient.Profile pr = GramClient.profiles.get(a.from());
+                    boolean following = pr != null ? pr.isFollowing : a.followBack();
+                    final String who = a.from();
+                    button(g, following ? "Following" : "Follow back", G.W - 66, y + 7, 56, 14, following ? Theme.field() : BLUE,
+                        following ? Theme.text() : 0xFFFFFFFF, () -> { GramClient.follow(who, !(GramClient.profiles.get(who) != null ? GramClient.profiles.get(who).isFollowing : false)); GramClient.profile(who); });
+                }
+                final GramClient.Act fa = a;
+                hit(0, Math.max(y, top), a.postId() != null ? G.W : G.W - 70, h, () -> {
+                    if (fa.postId() != null) {
+                        Post p = GramClient.byId(fa.postId());
+                        if (p != null) openPost(p);
+                    } else openProfile(fa.from());
+                });
+            }
+            y += h;
+        }
+        contentHeight = y + (int) scroll - top + 10;
+        g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f);
+        hit(0, App.STATUS, 30, 20, this::back);
+        bold(g, "Notifications", 26, App.STATUS + 6, Theme.text(), 0.8f);
+        g.hline(0, top - 1, G.W, Theme.line());
+    }
+
+    // ---- DMs: your conversations, Instagram style (the same chats as Messages)
+
+    private static String previewText(dev.phonemod.phone.data.PhoneData.Message m) {
+        if (m == null) return "";
+        String who = m.mine ? "You: " : "";
+        if (GramClient.sharedId(m.text) != null) return m.mine ? "You sent a post" : "Sent a post";
+        if (m.voice != null) return who + "Voice message";
+        if (m.video != null || m.videoMs > 0) return who + "Video";
+        if (m.image != null && (m.text == null || m.text.isEmpty())) return who + "Photo";
+        return who + (m.text == null ? "" : m.text);
+    }
+
+    private void drawDms(G g) {
+        int top = App.STATUS + 22;
+        viewTop = top;
+        viewBottom = G.H - 14;
+        int y = top + 6 - (int) scroll;
+        g.clip(0, top, G.W, viewBottom - top);
+        var data = dev.phonemod.phone.data.PhoneData.get();
+        List<dev.phonemod.phone.data.PhoneData.Thread> threads = new ArrayList<>();
+        for (var t : data.threads.values()) if (!t.group() && !t.messages.isEmpty()) threads.add(t);
+        threads.sort((a, b) -> Long.compare(b.messages.get(b.messages.size() - 1).ts, a.messages.get(a.messages.size() - 1).ts));
+        // friends you haven't talked to yet, after the chats
+        List<String> rest = new ArrayList<>();
+        for (var c : data.contacts.values()) if (data.threads.get(c.uuid) == null || data.threads.get(c.uuid).messages.isEmpty()) rest.add(c.uuid);
+        bold(g, "Messages", 12, y, Theme.text(), 0.7f);
+        y += 14;
+        if (threads.isEmpty() && rest.isEmpty()) g.center("Add friends in Contacts to message them.", G.W / 2f, y + 20, Theme.sub(), 0.55f);
+        for (var t : threads) {
+            var last = t.messages.get(t.messages.size() - 1);
+            if (visible(y, 34)) {
+                ringedFace(g, t.uuid, t.name, 12, y + 3, 26);
+                boolean unread = t.unread > 0;
+                if (unread) bold(g, t.name, 46, y + 8, Theme.text(), 0.65f); else g.text(t.name, 46, y + 8, Theme.text(), 0.65f);
+                String pv = g.ellipsize(previewText(last), G.W - 110, 0.55f);
+                g.text(pv + "  · " + shortAgo(last.ts), 46, y + 19, unread ? Theme.text() : Theme.sub(), 0.55f);
+                if (unread) g.circle(G.W - 14, y + 16, 3, BLUE);
+                final String u = t.uuid;
+                hit(0, Math.max(y, top), G.W, 34, () -> openDm(u));
+            }
+            y += 34;
+        }
+        for (String u : rest) {
+            var c = data.contacts.get(u);
+            if (visible(y, 34)) {
+                face(g, u, c.name, 12, y + 3, 26);
+                g.text(c.name, 46, y + 8, Theme.text(), 0.65f);
+                g.text("Tap to chat", 46, y + 19, Theme.sub(), 0.55f);
+                hit(0, Math.max(y, top), G.W, 34, () -> openDm(u));
+            }
+            y += 34;
+        }
+        contentHeight = y + (int) scroll - top + 10;
+        g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f);
+        hit(0, App.STATUS, 30, 20, this::back);
+        bold(g, net.minecraft.client.Minecraft.getInstance().getUser().getName(), 26, App.STATUS + 6, Theme.text(), 0.8f);
+        g.hline(0, top - 1, G.W, Theme.line());
+    }
+
+    private void openDm(String uuid) {
+        dmWith = uuid;
+        view = View.CHAT;
+        dmInput.text = "";
+        dmLastCount = -1;
+        scroll = scrollTarget = 0;
+    }
+
+    private void drawChat(G g) {
+        var data = dev.phonemod.phone.data.PhoneData.get();
+        var t = data.thread(dmWith, null);
+        int top = App.STATUS + 26, bottom = G.H - TAB;
+        viewTop = top;
+        viewBottom = bottom;
+        List<dev.phonemod.phone.data.PhoneData.Message> msgs = t.messages;
+        int from = Math.max(0, msgs.size() - 60);
+        // lay out first (to know the height and stick to the bottom)
+        List<int[]> heights = new ArrayList<>();
+        int total = 0;
+        for (int i = from; i < msgs.size(); i++) {
+            var m = msgs.get(i);
+            int h;
+            if (GramClient.sharedId(m.text) != null) h = 150;
+            else if (m.image != null && (m.text == null || m.text.isEmpty())) h = 92;
+            else if (m.voice != null) h = 22;
+            else h = g.wrap(m.text == null ? "" : m.text, G.W - 80, 0.65f).size() * 9 + 9;
+            heights.add(new int[]{h});
+            total += h + 4;
+        }
+        contentHeight = total + 10;
+        if (dmLastCount != msgs.size()) {
+            dmLastCount = msgs.size();
+            scrollTarget = scroll = Math.max(0, contentHeight - (bottom - top));
+        }
+        int y = top + 4 - (int) scroll;
+        g.clip(0, top, G.W, bottom - top);
+        for (int i = from; i < msgs.size(); i++) {
+            var m = msgs.get(i);
+            int h = heights.get(i - from)[0];
+            if (visible(y, h)) {
+                String sid = GramClient.sharedId(m.text);
+                if (sid != null) drawSharedCard(g, sid, m.mine ? G.W - 118 : 10, y, 108);
+                else if (m.image != null && (m.text == null || m.text.isEmpty())) {
+                    DynImage im = Images.file(Photos.mediaDir().resolve(m.image), 480);
+                    int x = m.mine ? G.W - 98 : 10;
+                    if (im != null) { g.clip(x, Math.max(y, top), 88, Math.min(88, bottom - Math.max(y, top))); g.cover(im.id, x, y, 88, 88, im.width(), im.height()); g.clip(0, top, G.W, bottom - top); }
+                    else g.round(x, y, 88, 88, 10, Theme.bg2());
+                } else {
+                    String text = m.voice != null ? "Voice message" : m.text == null ? "" : m.text;
+                    List<String> lines = g.wrap(text, G.W - 80, 0.65f);
+                    int tw = 0;
+                    for (String l : lines) tw = Math.max(tw, Math.round(g.width(l, 0.65f, false)));
+                    int bw = tw + 16, bx = m.mine ? G.W - 10 - bw : 10;
+                    g.round(bx, y, bw, h, Math.min(9, h / 2), m.mine ? 0xFF3797F0 : Theme.field());
+                    int ly = y + 5;
+                    for (String l : lines) { g.text(l, bx + 8, ly, m.mine ? 0xFFFFFFFF : Theme.text(), 0.65f); ly += 9; }
+                }
+            }
+            y += h + 4;
+        }
+        g.unclip();
+        // they've read what they got
+        for (int i = msgs.size() - 1; i >= 0; i--) if (!msgs.get(i).mine) { Net.read(dmWith, msgs.get(i).ts); break; }
+        t.unread = 0;
+        // header
+        g.fill(0, 0, G.W, top, Theme.bg());
+        g.text("<", 8, App.STATUS + 6, Theme.text(), 1.1f);
+        hit(0, App.STATUS, 30, 24, this::back);
+        face(g, dmWith, t.name, 26, App.STATUS + 4, 17);
+        bold(g, t.name == null ? "" : t.name, 48, App.STATUS + 9, Theme.text(), 0.7f);
+        final String who = dmWith;
+        hit(26, App.STATUS, G.W - 60, 24, () -> openProfile(who));
+        g.hline(0, top - 1, G.W, Theme.line());
+        // the message box
+        g.fill(0, bottom, G.W, TAB, Theme.bg());
+        g.round(8, bottom + 5, G.W - 16, 20, 10, Theme.field());
+        dmInput.render(g, 16, bottom + 6, G.W - 60, 18, 0.62f);
+        g.right("Send", G.W - 16, bottom + 11, dmInput.text.isBlank() ? 0x880095F6 : BLUE, 0.62f);
+        hit(G.W - 44, bottom, 44, TAB - 14, () -> dmInput.onSubmit.accept(dmInput.text));
+    }
+
+    /** a shared post inside a chat: its author, photo and caption; tap to open it */
+    public static void drawSharedCard(G g, String postId, int x, int y, int w) {
+        Post p = GramClient.byId(postId);
+        int h = 146;
+        g.round(x, y, w, h, 10, Theme.field());
+        if (p == null) {
+            g.center("Loading post...", x + w / 2f, y + h / 2f - 3, Theme.sub(), 0.5f);
+            return;
+        }
+        face(g, p.by, p.name, x + 6, y + 5, 12);
+        bold(g, g.ellipsize(p.name, w - 30, 0.55f), x + 22, y + 7, Theme.text(), 0.55f);
+        DynImage img = GramClient.image(p.id);
+        if (img != null) g.cover(img.id, x, y + 22, w, w, img.width(), img.height());
+        else g.fill(x, y + 22, w, w, Theme.bg2());
+        if (p.video != null) g.image(Ids.of("textures/ui/reels.png"), x + w - 12, y + 26, 8, 8, 64, 64, 0xFFFFFFFF);
+        if (p.pics > 1) g.image(Ids.of("textures/ui/grid.png"), x + w - 12, y + 26, 8, 8, 64, 64, 0xFFFFFFFF);
+        String cap = p.cap == null ? "" : p.cap;
+        g.text(g.ellipsize(cap, w - 10, 0.5f), x + 5, y + 22 + w + 4, Theme.text(), 0.5f);
+        if (INSTANCE != null && Phone.get().current() == INSTANCE) INSTANCE.hit(x, y, w, h, () -> INSTANCE.openPost(p));
+    }
+
+    /** opens a shared post from anywhere (a message card) */
+    public void openShared(String postId) {
+        Post p = GramClient.byId(postId);
+        Phone.get().open("gram");
+        if (p != null) { profileOf = null; openPost(p); }
+    }
+
     // ---------------------------------------------------------------- input
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (view == View.CHAT) dmInput.click(x, y);
+        if (hlSheet) hlTitle.click(x, y);
+        if (view == View.EDIT) bioField.click(x, y);
+        if (sharing == null && storyUser == null) for (Object[] r : carRects) {
+            int ry = (Integer) r[1], rh = (Integer) r[2];
+            if (y >= ry && y < ry + rh) { carPost = (String) r[0]; carPressX = x; carPressY = y; carDrag = 0; carDragging = false; break; }
+        }
         if (view == View.POST) comment.click(x, y);
         if (view == View.CAPTION && !asStory) caption.click(x, y);
         if (view == View.SEARCH) searchField.click(x, y);
@@ -1061,6 +1635,19 @@ public final class GramApp extends BaseApp {
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (carPost != null) {
+            double ddx = x - carPressX, ddy = y - carPressY;
+            if (!carDragging && Math.abs(ddx) > 6 && Math.abs(ddx) > Math.abs(ddy) * 1.2) { carDragging = true; cancelPress(); }
+            if (carDragging) {
+                int idx = carIdx.getOrDefault(carPost, 0), n = 1;
+                for (Object[] r : carRects) if (r[0].equals(carPost)) n = (Integer) r[3];
+                float d = (float) ddx;
+                if ((idx == 0 && d > 0) || (idx == n - 1 && d < 0)) d *= 0.35f; // the ends push back
+                carDrag = d;
+                return true;
+            }
+            if (Math.abs(ddy) > 8) carPost = null;
+        }
         if (cropDrag) {
             DynImage img = editPick == null ? null : Images.file(editPick, 1080);
             if (img != null) {
@@ -1084,6 +1671,18 @@ public final class GramApp extends BaseApp {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (carDragging) {
+            int idx = carIdx.getOrDefault(carPost, 0), n = 1;
+            for (Object[] r : carRects) if (r[0].equals(carPost)) n = (Integer) r[3];
+            if (carDrag < -40 && idx < n - 1) idx++;
+            else if (carDrag > 40 && idx > 0) idx--;
+            carIdx.put(carPost, idx);
+            carDragging = false;
+            carPost = null;
+            carDrag = 0;
+            return true;
+        }
+        carPost = null;
         if (cropDrag || zoomDrag) { cropDrag = zoomDrag = false; return true; }
         if (reelDragging) {
             reelDragging = false;
@@ -1134,6 +1733,7 @@ public final class GramApp extends BaseApp {
     @Override
     public boolean keyPressed(int key, int mods) {
         if (comment.key(key, mods) || caption.key(key, mods)) return true;
+        if (dmInput.key(key, mods) || hlTitle.key(key, mods) || bioField.key(key, mods)) return true;
         if (searchField.key(key, mods)) return true;
         if (view == View.REELS) {
             int n = GramClient.reels().size();
@@ -1145,7 +1745,7 @@ public final class GramApp extends BaseApp {
 
     @Override
     public boolean charTyped(char c) {
-        return comment.chr(c) || caption.chr(c) || searchField.chr(c);
+        return comment.chr(c) || caption.chr(c) || searchField.chr(c) || dmInput.chr(c) || hlTitle.chr(c) || bioField.chr(c);
     }
 
     // test hooks
@@ -1160,6 +1760,26 @@ public final class GramApp extends BaseApp {
     public void testReels() { view = View.REELS; tabAt = 0; reel = 0; }
 
     public void testExplore() { view = View.SEARCH; tabAt = 0; }
+
+    public void testActivity() { view = View.ACTIVITY; tabAt = 0; GramClient.loadActivity(); }
+
+    public void testDms() { view = View.DMS; tabAt = 0; }
+
+    public void testDm(String uuid) { openDm(uuid); tabAt = 0; }
+
+    public void testShare(Post p) { openShare(p); shareAt = 0; }
+
+    public void testCloseShare() { sharing = null; }
+
+    public void testMultiPick() {
+        view = View.CAPTION; tabAt = 0; asStory = false;
+        pickedMany.clear();
+        for (Path p : Photos.images()) { if (pickedMany.size() < 3) pickedMany.add(p); }
+        if (!pickedMany.isEmpty()) picked = pickedMany.get(0);
+        filter = 2; captionPage = 0;
+    }
+
+    public void testPostMulti() { if (!pickedMany.isEmpty()) GramClient.postMulti(new ArrayList<>(pickedMany), "three in one", filter); pickedMany.clear(); view = View.FEED; }
 
     public void testEdit() {
         openEdit();

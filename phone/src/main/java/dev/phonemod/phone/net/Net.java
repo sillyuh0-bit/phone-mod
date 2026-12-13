@@ -144,7 +144,7 @@ public final class Net {
             case "avatar_ok" -> dev.phonemod.phone.media.Avatars.mineSaved(f.json().get("av").getAsLong());
             case "up_ok", "media" -> MediaClient.handle(f.json(), f.data(), f.type());
             case "s_new", "s_opened", "s_shot", "s_inbox", "s_stories", "s_sent" -> SnapClient.handle(f.json(), f.type());
-            case "g_feed", "g_stories", "g_profile", "g_post", "g_posted", "g_img", "g_search", "g_note" -> GramClient.handle(f.json(), f.data(), f.type());
+            case "g_feed", "g_stories", "g_profile", "g_post", "g_posted", "g_img", "g_search", "g_note", "g_activity" -> GramClient.handle(f.json(), f.data(), f.type());
             default -> {}
         }
     }

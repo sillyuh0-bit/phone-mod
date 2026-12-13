@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Drives the phone in a real client against a local relay and a scripted second player
@@ -89,7 +88,7 @@ public final class PhoneClientTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> Phone.get().open("camera"));
         ctx.waitTicks(30);
         shot(ctx, "12_camera");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0));
+        ctx.runOnClient(mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_SPACE, 0));
         ctx.waitTicks(40);
         ctx.runOnClient(mc -> Phone.get().open("photos"));
         ctx.waitTicks(20);
@@ -108,12 +107,12 @@ public final class PhoneClientTest implements FabricClientGameTest {
         ctx.runOnClient(mc -> Phone.get().open("railrunners"));
         ctx.waitTicks(20);
         shot(ctx, "17_railrunners_title");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0));
+        ctx.runOnClient(mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_UP, 0));
         ctx.waitTicks(25);
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0));
+        ctx.runOnClient(mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_LEFT, 0));
         ctx.waitTicks(15);
         shot(ctx, "18_railrunners_playing");
-        ctx.runOnClient(mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0));
+        ctx.runOnClient(mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_UP, 0));
         ctx.waitTicks(6);
         shot(ctx, "19_railrunners_jump");
         ctx.waitTicks(200);

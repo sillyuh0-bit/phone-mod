@@ -84,9 +84,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           GALLIUM_DRIVER: llvmpipe
+          SDL_VIDEO_FORCE_EGL: '1'
+          SDL_VIDEO_X11_FORCE_EGL: '1'
         run: |
-          sudo apt-get install -y -qq xvfb > /dev/null
-          xvfb-run -a -s "-screen 0 1280x720x24" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 libegl1 > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render" gradle ${{ steps.v.outputs.args }} :phone:runClientGameTest --stacktrace 2>&1 | tee gametest-out.txt
           code=${PIPESTATUS[0]}
           mkdir -p /tmp/out/screenshots /tmp/out/logs
           find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/screenshots/ \; 2>/dev/null || true
@@ -100,9 +102,11 @@ jobs:
         timeout-minutes: 30
         env:
           PHONE_AUTOTEST: '1'
+          SDL_VIDEO_FORCE_EGL: '1'
+          SDL_VIDEO_X11_FORCE_EGL: '1'
         run: |
           mkdir -p phone/run && printf 'onboardAccessibility:false\nnarrator:0\nrenderDistance:4\n' > phone/run/options.txt
-          xvfb-run -a -s "-screen 0 1280x720x24" timeout 25m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > worldtest-out.txt 2>&1 || true
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render" timeout 25m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > worldtest-out.txt 2>&1 || true
           grep "phone-autotest" worldtest-out.txt | tail -40
 
       - name: Sodium test (real client with Sodium, screenshots)
@@ -112,6 +116,8 @@ jobs:
         timeout-minutes: 15
         env:
           PHONE_AUTOTEST: 'sodium'
+          SDL_VIDEO_FORCE_EGL: '1'
+          SDL_VIDEO_X11_FORCE_EGL: '1'
         run: |
           cp phone/run/logs/latest.log /tmp/world-client.log 2>/dev/null || true
           mkdir -p /tmp/keep-shots && find . -path '*phone-autotest*' -name '*.png' -exec cp {} /tmp/keep-shots/ \;
@@ -120,7 +126,7 @@ jobs:
           MC=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
           URL=$(curl -s "https://api.modrinth.com/v2/project/sodium/version?game_versions=%5B%22$MC%22%5D&loaders=%5B%22fabric%22%5D" | jq -r '.[0].files[0].url')
           echo "sodium: $URL"; curl -sL "$URL" -o phone/run/mods/sodium.jar
-          xvfb-run -a -s "-screen 0 1280x720x24" timeout 12m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > sodiumtest-out.txt 2>&1 || true
+          xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX +render" timeout 12m gradle ${{ steps.v.outputs.args }} :phone:runClient --stacktrace > sodiumtest-out.txt 2>&1 || true
           rm -f phone/run/mods/sodium.jar
           grep "phone-autotest\|Sodium\|sodium" sodiumtest-out.txt | tail -30
           cp phone/run/logs/latest.log /tmp/sodium-client.log 2>/dev/null || true

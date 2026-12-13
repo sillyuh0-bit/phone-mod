@@ -75,13 +75,13 @@ public final class SelfieView {
         if (player == null) return;
         float pt = delta.getGameTimeDeltaPartialTick(false);
         if (SelfieCam.usable()) {
-            RenderTarget main = mc.getMainRenderTarget();
+            RenderTarget main = mc.gameRenderer.mainRenderTarget();
             int ph = main.height, pw = main.width;
             ensure(pw, ph);
             if (SelfieCam.render(gameRenderer, delta, target, pw, ph)) return;
         }
         try {
-            RenderTarget main = mc.getMainRenderTarget();
+            RenderTarget main = mc.gameRenderer.mainRenderTarget();
             int gs = mc.getWindow().getGuiScale();
             int ph = Math.min(1920, main.height);
             int pw = Math.min(main.width, Math.round(ph * 9f / 16f));
@@ -139,12 +139,12 @@ public final class SelfieView {
             gg.entity(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI).mul(look), look,
                 0, 0, bw, bh);
 
-            PhoneGui.renderer(gameRenderer).render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            PhoneGui.renderer(gameRenderer).render();
             state.reset();
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
             enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, main.height - ph, pw, ph);
-            enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
+            enc.clearColorAndDepthTextures(main.getColorTexture(), new org.joml.Vector4f(0f, 0f, 0f, 0f), main.getDepthTexture(), 1.0);
         } catch (Throwable t) {
             if (!warned) { warned = true; System.err.println("[phone] selfie failed: " + t); t.printStackTrace(); }
         }
@@ -153,7 +153,7 @@ public final class SelfieView {
     private static void ensure(int w, int h) {
         if (target != null && target.width == w && target.height == h) return;
         if (target != null) target.destroyBuffers();
-        target = new TextureTarget("Phone selfie", w, h, false);
+        target = new TextureTarget("Phone selfie", w, h, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
         if (tex == null) {
             tex = new Tex();
             Minecraft.getInstance().getTextureManager().register(ID, tex);

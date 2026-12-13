@@ -267,7 +267,7 @@ public final class Phone {
     public void putAway() {
         dev.phonemod.phone.ui.Switcher.cancel();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof PhoneScreen) mc.setScreen(null);
+        if (mc.gui.screen() instanceof PhoneScreen) mc.gui.setScreen(null);
         if (mode != Mode.AWAY) {
             dev.phonemod.phone.call.CallManager.get().phoneAway();
             playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 1.2f, 0.5f);
@@ -281,14 +281,14 @@ public final class Phone {
         takeOut();
         mode = Mode.FOCUS;
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof PhoneScreen)) mc.setScreen(new PhoneScreen());
+        if (!(mc.gui.screen() instanceof PhoneScreen)) mc.gui.setScreen(new PhoneScreen());
     }
 
     /** free the mouse to tap the phone where it is, without raising it */
     public void cursor() {
         takeOut();
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof PhoneScreen)) mc.setScreen(new PhoneScreen());
+        if (!(mc.gui.screen() instanceof PhoneScreen)) mc.gui.setScreen(new PhoneScreen());
     }
 
     /** called by PhoneScreen when it closes */

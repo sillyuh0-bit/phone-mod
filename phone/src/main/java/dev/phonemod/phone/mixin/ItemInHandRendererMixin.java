@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** While the phone is out, the hand that holds it shows your arm holding the phone instead of its item. */
 @Mixin(ItemInHandRenderer.class)
 public abstract class ItemInHandRendererMixin {
-    @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void phone$holdPhone(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand, float swing,
                                  ItemStack stack, float equip, PoseStack poseStack, SubmitNodeCollector collector, int light,
                                  CallbackInfo ci) {

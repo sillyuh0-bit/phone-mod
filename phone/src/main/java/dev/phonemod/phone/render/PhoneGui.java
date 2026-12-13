@@ -26,9 +26,8 @@ public final class PhoneGui {
     public static GuiRenderer renderer(GameRenderer gr) {
         if (renderer == null) {
             Minecraft mc = Minecraft.getInstance();
-            var buffers = mc.renderBuffers().bufferSource();
-            renderer = new GuiRenderer(state(), buffers, gr.getSubmitNodeStorage(), gr.getFeatureRenderDispatcher(),
-                List.of(new GuiEntityRenderer(buffers, mc.getEntityRenderDispatcher())));
+            renderer = new GuiRenderer(state(), gr.featureRenderDispatcher(),
+                List.of(new GuiEntityRenderer(mc.getEntityRenderDispatcher())));
         }
         return renderer;
     }

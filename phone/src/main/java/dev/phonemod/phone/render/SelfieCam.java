@@ -64,7 +64,7 @@ public final class SelfieCam {
         long gap = GAP[dev.phonemod.phone.data.Settings.get().camQ()];
         if (now - lastBack < gap) return true;
         lastBack = now;
-        Camera cam = gr.getMainCamera();
+        Camera cam = gr.mainCamera();
         CameraAccessor acc = (CameraAccessor) cam;
         float oldFov = acc.phone$fov();
         try {
@@ -82,10 +82,10 @@ public final class SelfieCam {
             acc.phone$setFov(oldFov);
             try { reextract(gr, delta); } catch (Throwable ignored) {}
         }
-        RenderTarget main = mc.getMainRenderTarget();
+        RenderTarget main = mc.gameRenderer.mainRenderTarget();
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
         enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, pw, ph);
-        enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
+        enc.clearColorAndDepthTextures(main.getColorTexture(), new org.joml.Vector4f(0f, 0f, 0f, 0f), main.getDepthTexture(), 1.0);
         return true;
     }
 
@@ -95,10 +95,10 @@ public final class SelfieCam {
      */
     private static void reextract(GameRenderer gr, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        Camera cam = gr.getMainCamera();
+        Camera cam = gr.mainCamera();
         float pt = delta.getGameTimeDeltaPartialTick(false);
         ((dev.phonemod.phone.mixin.GameRendererAccessor) gr).phone$extractCamera(delta, pt, cam.getCameraEntityPartialTicks(delta));
-        mc.levelRenderer.extractLevel(delta, cam, pt);
+        mc.levelExtractor.extract(delta, cam, pt);
     }
 
     /** the real camera can't be used with a shader pack (it draws the world once per frame) */
@@ -114,7 +114,7 @@ public final class SelfieCam {
         if (now - last < gap) return true; // ~30 fps is plenty (15 in performance mode); keep the last picture
         last = now;
 
-        Camera cam = gr.getMainCamera();
+        Camera cam = gr.mainCamera();
         CameraAccessor acc = (CameraAccessor) cam;
         Vec3 oldPos = cam.position();
         float oldY = cam.yRot(), oldX = cam.xRot();
@@ -176,11 +176,11 @@ public final class SelfieCam {
             try { reextract(gr, delta); } catch (Throwable ignored) {}
         }
 
-        RenderTarget main = mc.getMainRenderTarget();
+        RenderTarget main = mc.gameRenderer.mainRenderTarget();
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
         // the whole frame; whoever shows it crops the middle (copying from an offset smeared on some drivers)
         enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, pw, ph);
-        enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
+        enc.clearColorAndDepthTextures(main.getColorTexture(), new org.joml.Vector4f(0f, 0f, 0f, 0f), main.getDepthTexture(), 1.0);
         return true;
     }
 }

@@ -88,11 +88,36 @@ public final class Flashlight {
     }
 
     private static void dirty(int[] area) {
-        var lr = Minecraft.getInstance().levelRenderer;
         try {
-            if (lastArea != null) lr.setSectionRangeDirty(lastArea[0], lastArea[1], lastArea[2], lastArea[3], lastArea[4], lastArea[5]);
-            if (area != null) lr.setSectionRangeDirty(area[0], area[1], area[2], area[3], area[4], area[5]);
+            if (lastArea != null) setDirty(lastArea);
+            if (area != null) setDirty(area);
         } catch (Throwable ignored) {}
         lastArea = area;
+    }
+
+    private static java.lang.reflect.Method dirtyMethod;
+    private static Object dirtyTarget;
+    private static boolean dirtySearched;
+
+    /** marks the world sections to be rebuilt (the method moved between versions: found once by name) */
+    private static void setDirty(int[] a) throws Exception {
+        if (!dirtySearched) {
+            dirtySearched = true;
+            Minecraft mc = Minecraft.getInstance();
+            java.util.List<Object> places = new java.util.ArrayList<>();
+            places.add(mc.levelRenderer);
+            for (String f : new String[]{"levelExtractor", "level"}) {
+                try { places.add(Minecraft.class.getField(f).get(mc)); } catch (Throwable ignored) {}
+            }
+            for (Object o : places) {
+                if (o == null) continue;
+                for (java.lang.reflect.Method m : o.getClass().getMethods()) {
+                    if (m.getName().equals("setSectionRangeDirty") && m.getParameterCount() == 6) { dirtyMethod = m; dirtyTarget = o; break; }
+                }
+                if (dirtyMethod != null) break;
+            }
+            if (dirtyMethod == null) System.err.println("[phone] flashlight: can't find setSectionRangeDirty");
+        }
+        if (dirtyMethod != null) dirtyMethod.invoke(dirtyTarget == Minecraft.getInstance().level ? Minecraft.getInstance().level : dirtyTarget, a[0], a[1], a[2], a[3], a[4], a[5]);
     }
 }

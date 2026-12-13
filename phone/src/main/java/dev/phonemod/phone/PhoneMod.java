@@ -76,7 +76,7 @@ public final class PhoneMod implements ClientModInitializer {
         HudElementRegistry.addLast(Ids.of("phone"), PhoneMod::renderHud);
         // no crosshair over the phone while you're using it with the mouse
         HudElementRegistry.replaceElement(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR, old -> (g, d) -> {
-            if (!(Minecraft.getInstance().screen instanceof dev.phonemod.phone.ui.PhoneScreen)) old.extractRenderState(g, d);
+            if (!(Minecraft.getInstance().gui.screen() instanceof dev.phonemod.phone.ui.PhoneScreen)) old.extractRenderState(g, d);
         });
         AutoTest.init();
 
@@ -130,7 +130,7 @@ public final class PhoneMod implements ClientModInitializer {
         }
 
         // arrow keys for games while the phone is just in your hand
-        if (phone.mode() == Phone.Mode.HELD && mc.screen == null) {
+        if (phone.mode() == Phone.Mode.HELD && mc.gui.screen() == null) {
             App app = phone.current();
             for (int i = 0; i < HELD_KEYS.length; i++) {
                 boolean down = InputConstants.isKeyDown(mc.getWindow(), HELD_KEYS[i]);

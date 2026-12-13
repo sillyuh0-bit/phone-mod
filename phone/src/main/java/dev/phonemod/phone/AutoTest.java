@@ -47,10 +47,10 @@ public final class AutoTest {
             Settings.get().caseColor = 0xFFD8202A;
             Settings.get().wallpaper = "w:meadow";
             RelayClient.get().reconnect();
-            CreateWorldScreen.openFresh(mc, () -> mc.setScreen(new TitleScreen()));
-        }, mc -> mc.screen instanceof CreateWorldScreen, 40, 20 * 60 * 3);
+            CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(new TitleScreen()));
+        }, mc -> mc.gui.screen() instanceof CreateWorldScreen, 40, 20 * 60 * 3);
         step(null, mc -> {
-            CreateWorldScreen cws = (CreateWorldScreen) mc.screen;
+            CreateWorldScreen cws = (CreateWorldScreen) mc.gui.screen();
             var ui = cws.getUiState();
             for (var e : ui.getNormalPresetList())
                 if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
@@ -58,7 +58,7 @@ public final class AutoTest {
                 if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
             ui.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
             press(cws, "selectWorld.create");
-        }, mc -> mc.level != null && mc.player != null && mc.screen == null, 100, 20 * 60 * 15);
+        }, mc -> mc.level != null && mc.player != null && mc.gui.screen() == null, 100, 20 * 60 * 15);
         step("30_world", mc -> { mc.player.setYRot(200); mc.player.setXRot(5); }, null, 20, 0);
         if ("sodium".equals(System.getenv("PHONE_AUTOTEST"))) {
             // a short run with Sodium loaded: the phone, its screen and every camera
@@ -68,7 +68,7 @@ public final class AutoTest {
             step("S4_zoom3x", mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(3), null, 25, 0);
             step("S5_selfie", mc -> { ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(1);
                 click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50); }, null, 40, 0);
-            step("S6_third", mc -> { Phone.get().goHome(); mc.setScreen(null); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 25, 0);
+            step("S6_third", mc -> { Phone.get().goHome(); mc.gui.setScreen(null); mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT); }, null, 25, 0);
             step(null, mc -> log("sodium run ok, selfie ready=" + dev.phonemod.phone.render.SelfieView.ready()), null, 2, 0);
             ClientTickEvents.END_CLIENT_TICK.register(AutoTest::tick);
             return;
@@ -97,7 +97,7 @@ public final class AutoTest {
         step(null, mc -> Phone.get().goHome(), null, 5, 0);
         step("36b_click_messages", mc -> click(mc, 69, dev.phonemod.phone.ui.G.H - 35), null, 15, 0);
         step(null, mc -> log("after click, open app = " + Phone.get().current().id()), null, 1, 0);
-        step(null, mc -> { Phone.get().goHome(); mc.setScreen(null); }, null, 15, 0);
+        step(null, mc -> { Phone.get().goHome(); mc.gui.setScreen(null); }, null, 15, 0);
         step(null, mc -> Phone.get().cursor(), null, 10, 0);
         step("36c_cursor_click_settings", mc -> click(mc, 151, dev.phonemod.phone.ui.G.H - 35), null, 15, 0);
         step(null, mc -> log("after cursor click, open app = " + Phone.get().current().id() + ", mode = " + Phone.get().mode()), null, 1, 0);
@@ -116,7 +116,7 @@ public final class AutoTest {
         step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(1), null, 5, 0);
         step("38t_selfie_turn", mc -> mc.player.setYRot(mc.player.getYRot() + 50), null, 15, 0);
         step(null, mc -> mc.player.setYRot(mc.player.getYRot() - 50), null, 3, 0);
-        step("38u_selfie_held", mc -> mc.setScreen(null), null, 25, 0);
+        step("38u_selfie_held", mc -> mc.gui.setScreen(null), null, 25, 0);
         step(null, mc -> Phone.get().focus(), null, 20, 0);
         step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
@@ -125,7 +125,7 @@ public final class AutoTest {
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
         step("38c_shaders_back_camera", mc -> { Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0); Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0);
             dev.phonemod.phone.render.Shaders.fake = true; }, null, 30, 0);
-        step("38d_shaders_held_camera", mc -> mc.setScreen(null), null, 25, 0);
+        step("38d_shaders_held_camera", mc -> mc.gui.setScreen(null), null, 25, 0);
         step("38e_shaders_home", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 25, 0);
         step(null, mc -> { dev.phonemod.phone.render.Shaders.fake = false; dev.phonemod.phone.call.CallManager.get().call(BOB, "Notch", true); },
             mc -> dev.phonemod.phone.call.CallManager.get().state() == dev.phonemod.phone.call.CallManager.State.ACTIVE, 20, 600);
@@ -133,10 +133,10 @@ public final class AutoTest {
         step("38g_facetime_selfie", mc -> dev.phonemod.phone.call.CallManager.get().flip(), null, 60, 0);
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 50, 0);
         step(null, mc -> Phone.get().open("camera"), null, 5, 0);
-        step("39_held_blue", mc -> { Phone.get().goHome(); mc.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
+        step("39_held_blue", mc -> { Phone.get().goHome(); mc.gui.setScreen(null); Settings.get().caseColor = 0xFF2F5BD3; }, null, 25, 0);
         step("39a_arm_held", mc -> {}, null, 8, 0);
         step("39b_arm_focus", mc -> Phone.get().focus(), null, 20, 0);
-        step(null, mc -> mc.setScreen(null), null, 20, 0);
+        step(null, mc -> mc.gui.setScreen(null), null, 20, 0);
         // ---- 1.8 features ----
         step(null, mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 20, 0);
         step("50_control_center", mc -> { dev.phonemod.phone.ui.ControlCenter.mouseClicked(150, 5);
@@ -144,7 +144,7 @@ public final class AutoTest {
             dev.phonemod.phone.ui.ControlCenter.mouseReleased(150, 220); }, null, 25, 0);
         step("50b_flashlight", mc -> dev.phonemod.phone.render.Flashlight.toggle(), null, 10, 0);
         step(null, mc -> dev.phonemod.phone.ui.ControlCenter.close(), null, 15, 0);
-        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); dev.phonemod.phone.render.Flashlight.toggle();
+        step(null, mc -> { mc.gui.setScreen(null); Phone.get().goHome(); dev.phonemod.phone.render.Flashlight.toggle();
             mc.player.connection.sendCommand("time set 18000"); mc.player.setXRot(35); }, null, 40, 0);
         step("50c_night_no_light", mc -> {}, null, 2, 0);
         step("50d_night_flashlight", mc -> dev.phonemod.phone.render.Flashlight.toggle(), null, 40, 0);
@@ -183,9 +183,9 @@ public final class AutoTest {
         step("64_lock_swipe", mc -> { Phone.get().goHome(); Phone.get().lock(); dev.phonemod.phone.apps.LockApp.drag = 120; }, null, 20, 0);
         step(null, mc -> { dev.phonemod.phone.apps.LockApp.drag = 0; Phone.get().unlock(); }, null, 15, 0);
         step("65_settings_quality", mc -> { Phone.get().goHome(); Phone.get().open("settings"); }, null, 20, 0);
-        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
+        step(null, mc -> { mc.gui.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
         // ---- calls: incoming banner, in-call pill, call ended ----
-        step(null, mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 20, 0);
+        step(null, mc -> { mc.gui.setScreen(null); Phone.get().putAway(); }, null, 20, 0);
         step("70_ring_hud", mc -> fakeCall("ring", "c1"), null, 25, 0);
         step("71_ring_phone", mc -> { Phone.get().takeOut(); Phone.get().unlock(); Phone.get().focus(); Phone.get().open(dev.phonemod.phone.apps.CallApp.INSTANCE); }, null, 30, 0);
         step("72_call_active", mc -> { dev.phonemod.phone.call.CallManager.get().answer(); fakeCall("answered", "c1"); }, null, 30, 0);
@@ -193,7 +193,7 @@ public final class AutoTest {
         step("72c_f5_cam_off", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK), null, 15, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
         step("72d_call_island", mc -> Phone.get().goHome(), null, 15, 0);
-        step("73_call_pill", mc -> { mc.setScreen(null); Phone.get().putAway(); }, null, 40, 0);
+        step("73_call_pill", mc -> { mc.gui.setScreen(null); Phone.get().putAway(); }, null, 40, 0);
         step("74_call_ended_pill", mc -> fakeCall("hangup", "c1"), null, 8, 0);
         step(null, mc -> {}, null, 60, 0);
         step(null, mc -> fakeCall("ring", "c2"), null, 10, 0);
@@ -203,7 +203,7 @@ public final class AutoTest {
         step(null, mc -> {}, null, 60, 0);
         // ---- performance mode on the phone ----
         step("76_perf_focus", mc -> { Phone.get().goHome(); Phone.get().open("settings"); }, null, 25, 0);
-        step("77_perf_held", mc -> mc.setScreen(null), null, 20, 0);
+        step("77_perf_held", mc -> mc.gui.setScreen(null), null, 20, 0);
         step(null, mc -> { Phone.get().focus(); Phone.get().goHome(); }, null, 20, 0);
         step(null, mc -> { Phone.get().open("notes"); }, null, 10, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("weather"); }, null, 10, 0);
@@ -264,12 +264,12 @@ public final class AutoTest {
         step("80_landscape_photos", mc -> { Phone.get().goHome(); Phone.get().open("photos"); Phone.get().toggleLandscape(); }, null, 30, 0);
         step("81_landscape_photo", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(), null, 25, 0);
         step("82_landscape_notes", mc -> { Phone.get().goHome(); Phone.get().open("notes"); }, null, 30, 0);
-        step("83_landscape_held", mc -> mc.setScreen(null), null, 25, 0);
+        step("83_landscape_held", mc -> mc.gui.setScreen(null), null, 25, 0);
         step("84_landscape_tap", mc -> { Phone.get().focus(); }, null, 25, 0);
         step(null, mc -> { click(mc, 60, 50); }, null, 15, 0);
         step("85_landscape_after_tap", mc -> {}, null, 2, 0);
         step(null, mc -> { Phone.get().toggleLandscape(); }, null, 25, 0);
-        step(null, mc -> { mc.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
+        step(null, mc -> { mc.gui.setScreen(null); Phone.get().goHome(); }, null, 10, 0);
         // ---- widgets, lock screen editor, the phone's back ----
         step("118_home_widgets", mc -> { Phone.get().focus(); Phone.get().goHome(); Phone.get().home.testDone(); }, null, 30, 0);
         step("119_home_edit", mc -> { var w = Settings.get().homeWidgets; w.clear(); w.addAll(java.util.List.of("music:m", "photos:s", "battery:s", "calendar:m", "clock:s", "weather:s"));
@@ -455,7 +455,7 @@ public final class AutoTest {
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);
         step(null, mc -> Phone.get().goHome(), null, 10, 0);
-        step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
+        step("126_phone_back", mc -> { mc.gui.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);
         step("40_look_down", mc -> mc.player.setXRot(50), null, 10, 0);
@@ -463,7 +463,7 @@ public final class AutoTest {
         step("41b_third_person_use", mc -> { mc.player.setYRot(mc.player.getYRot() + 40); Phone.get().focus(); }, null, 20, 0);
         step("41c_use_facing_camera", mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = 90f, null, 8, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneLayer.UPRIGHT = -90f, null, 1, 0);
-        step(null, mc -> mc.setScreen(null), null, 2, 0);
+        step(null, mc -> mc.gui.setScreen(null), null, 2, 0);
         step(null, mc -> { mc.options.setCameraType(CameraType.FIRST_PERSON); Phone.get().putAway(); Net.sendText(BOB, "ping me"); },
             mc -> !Phone.get().hudBanners().isEmpty(), 8, 400);
         step("42_hud_banner", mc -> {}, null, 2, 0);
@@ -478,11 +478,11 @@ public final class AutoTest {
     /** a left click at a point on the phone screen, sent through the open screen like a real mouse */
     private static void click(Minecraft mc, double px, double py) {
         double[] g = dev.phonemod.phone.render.PhoneHand.toGui(px, py);
-        if (g == null || mc.screen == null) { log("click: phone not on screen"); return; }
+        if (g == null || mc.gui.screen() == null) { log("click: phone not on screen"); return; }
         log("click phone (" + px + "," + py + ") -> gui (" + (int) g[0] + "," + (int) g[1] + ")");
         var ev = new net.minecraft.client.input.MouseButtonEvent(g[0], g[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
-        mc.screen.mouseClicked(ev, false);
-        mc.screen.mouseReleased(ev);
+        mc.gui.screen().mouseClicked(ev, false);
+        mc.gui.screen().mouseReleased(ev);
     }
 
     /** presses the button whose label is the given translation key */
@@ -523,7 +523,7 @@ public final class AutoTest {
     private static void tick(Minecraft mc) {
         tickCount++;
         if (!started) {
-            if (mc.getOverlay() != null || mc.screen == null || tickCount < 100) return;
+            if (mc.gui.overlay() != null || mc.gui.screen() == null || tickCount < 100) return;
             started = true;
             next(mc);
             return;
@@ -556,7 +556,7 @@ public final class AutoTest {
     private static void shot(Minecraft mc, String name) {
         Path dir = mc.gameDirectory.toPath().resolve("phone-autotest");
         try { Files.createDirectories(dir); } catch (Exception ignored) {}
-        Screenshot.takeScreenshot(mc.getMainRenderTarget(), img -> {
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), img -> {
             try { img.writeToFile(dir.resolve(name + ".png")); log("saved " + name); }
             catch (Exception e) { log("save failed " + e); }
             finally { img.close(); }

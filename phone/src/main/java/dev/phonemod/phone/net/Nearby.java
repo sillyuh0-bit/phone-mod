@@ -65,7 +65,7 @@ public final class Nearby {
         try {
             if (readback == null || readback.width != w || readback.height != h) {
                 if (readback != null) readback.destroyBuffers();
-                readback = new TextureTarget("Phone screen share", w, h, false);
+                readback = new TextureTarget("Phone screen share", w, h, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
             }
             RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(tex, readback.getColorTexture(), 0, 0, 0, 0, 0, w, h);
             busy = true;

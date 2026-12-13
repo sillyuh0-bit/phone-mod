@@ -88,7 +88,7 @@ public final class ViewCapture {
             lastBg = now;
             bgBusy = true;
             try {
-                Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> Images.WORKER.submit(() -> {
+                Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> Images.WORKER.submit(() -> {
                     try {
                         SelfieView.setBackground(sample(image, 27, 48));
                     } finally {
@@ -108,7 +108,7 @@ public final class ViewCapture {
         for (Feed f : FEEDS) if (f.active && now - f.last >= f.intervalMs) due = true;
         if (!due) return;
         boolean back = !selfie && dev.phonemod.phone.render.BackView.active() && dev.phonemod.phone.render.BackView.ready();
-        RenderTarget source = selfie && SelfieView.ready() ? SelfieView.target() : back ? dev.phonemod.phone.render.BackView.target() : mc.getMainRenderTarget();
+        RenderTarget source = selfie && SelfieView.ready() ? SelfieView.target() : back ? dev.phonemod.phone.render.BackView.target() : mc.gameRenderer.mainRenderTarget();
 
         busy = true;
         photoRequest = null;

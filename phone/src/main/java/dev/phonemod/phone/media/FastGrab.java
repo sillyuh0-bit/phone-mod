@@ -46,7 +46,7 @@ public final class FastGrab {
         GpuTexture tex = target.getColorTexture();
         if (tex == null) return false;
         int w = target.width, h = target.height;
-        long size = (long) w * h * tex.getFormat().pixelSize();
+        long size = (long) w * h * tex.getFormat().blockSize();
         try {
             if (slot.buffer == null || slot.buffer.isClosed() || slot.size != size) {
                 if (slot.buffer != null && !slot.buffer.isClosed()) slot.buffer.close();
@@ -60,7 +60,7 @@ public final class FastGrab {
             enc.copyTextureToBuffer(tex, buf, 0L, () -> {
                 int[] px = slot.pixels;
                 if (px == null || px.length != w * h) px = new int[w * h];
-                try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buf, true, false)) {
+                try (com.mojang.blaze3d.buffers.GpuBufferSlice.MappedView view = buf.map(true, false)) {
                     view.data().asIntBuffer().get(px, 0, w * h);
                 } catch (Throwable t) {
                     slot.busy = false;

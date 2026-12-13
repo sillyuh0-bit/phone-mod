@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
-    @Redirect(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getMainRenderTarget()Lcom/mojang/blaze3d/pipeline/RenderTarget;"))
-    private RenderTarget phone$target(Minecraft mc) {
+    @Redirect(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;mainRenderTarget()Lcom/mojang/blaze3d/pipeline/RenderTarget;"))
+    private RenderTarget phone$target(net.minecraft.client.renderer.GameRenderer gr) {
         RenderTarget t = PhoneScreenTexture.passTarget();
-        return t != null ? t : mc.getMainRenderTarget();
+        return t != null ? t : gr.mainRenderTarget();
     }
 }

@@ -38,6 +38,9 @@ final class Conn {
    private final Semaphore pending = new Semaphore(0);
    final Map<String, Media.Upload> uploads = new HashMap<>();
    private long lastScreen;
+   /** call media over UDP: the token this phone says hello with, and where its packets come from */
+   volatile long udpToken;
+   volatile java.net.SocketAddress udpAddr;
 
    Conn(RelayServer relay, Socket socket) {
       this.relay = relay;
@@ -127,6 +130,7 @@ final class Conn {
          System.err.println("[relay] connection error: " + var17);
          return;
       } finally {
+         if (this.relay.udp != null) this.relay.udp.forget(this);
          if (this.uuid != null && this.relay.online.remove(this.uuid, this)) {
             if (this.srv != null && this.phone != 0) {
                this.relay.broadcastPhone(this, this.srv, 0);
@@ -249,6 +253,15 @@ final class Conn {
          switch (var3) {
             case "ping":
                this.send(msg("pong"), null);
+               break;
+            case "udp_req":
+               if (this.relay.udp != null && this.relay.udp.running()) {
+                  if (this.udpToken == 0) this.udpToken = this.relay.udp.tokenFor(this);
+                  JsonObject u = msg("udp");
+                  u.addProperty("port", this.relay.udp.port);
+                  u.addProperty("token", Long.toString(this.udpToken));
+                  this.send(u, null);
+               }
                break;
             case "status":
                this.status = f.str("status");
@@ -713,6 +726,12 @@ final class Conn {
       for (String u : c.joined) this.relay.send(u, r, null);
    }
 
+   /** voice or video that came in over UDP (the UDP thread) */
+   void udpMedia(JsonObject json, byte[] data) {
+      String t = json.has("t") ? json.get("t").getAsString() : "";
+      if (t.equals("v") || t.equals("a")) this.onMedia(new Frames.Frame(json, data));
+   }
+
    private void onMedia(Frames.Frame f) {
       RelayServer.Call c = this.relay.calls.get(f.str("callId"));
       if (c == null || !c.answered || !c.joined.contains(this.uuid)) return;
@@ -720,7 +739,14 @@ final class Conn {
       // to everyone else in the call, saying who it's from
       JsonObject j = f.json().deepCopy();
       j.addProperty("from", this.uuid);
-      for (String u : c.joined) if (!u.equals(this.uuid)) this.relay.send(u, j, f.data());
+      boolean media = f.type().equals("v") || f.type().equals("a");
+      for (String u : c.joined) {
+         if (u.equals(this.uuid)) continue;
+         // over UDP when they have it, so a late packet never holds up the rest
+         Conn to = this.relay.online.get(u);
+         if (media && to != null && this.relay.udp != null && this.relay.udp.send(to, j, f.data())) continue;
+         this.relay.send(u, j, f.data());
+      }
    }
 
    private record Out(JsonObject json, byte[] data) {

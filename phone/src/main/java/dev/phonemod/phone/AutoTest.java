@@ -414,7 +414,7 @@ public final class AutoTest {
         step(null, mc -> { log("phone screenshot: " + dev.phonemod.phone.media.PhoneCapture.lastShot()); dev.phonemod.phone.media.PhoneCapture.toggleRecording(); Phone.get().open("weather"); }, null, 40, 0);
         step("155_recording", mc -> Phone.get().goHome(), null, 30, 0);
         step(null, mc -> dev.phonemod.phone.media.PhoneCapture.toggleRecording(), null, 60, 0);
-        step(null, mc -> { var v = firstVideo(); log("screen recording: " + v + " frames=" + (v == null ? -1 : safeFrames(v))); }, null, 5, 0);
+        step(null, mc -> { var v = firstVideo(); log("screen recording: " + v + " frames=" + (v == null ? -1 : safeFrames(v)) + " fps=" + mc.getFps()); }, null, 5, 0);
         step(null, mc -> { String gid = Net.newGroup("Squad", java.util.List.of(BOB)); Phone.get().open("messages");
             MessagesApp.INSTANCE.testGroupInfo(gid); }, null, 30, 0);
         step("157_group_info", mc -> {}, null, 5, 0);
@@ -425,7 +425,7 @@ public final class AutoTest {
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().addPerson(JEB, "jeb_"), null, 100, 0);
         step("158_group_facetime", mc -> { var cm = dev.phonemod.phone.call.CallManager.get();
             StringBuilder b = new StringBuilder(); for (var p : cm.peers()) b.append(p.name).append(p.joined ? "+" : "?").append(p.video() != null ? "v " : " ");
-            log("group call: " + cm.state() + " peers=" + b); }, null, 10, 0);
+            log("group call: " + cm.state() + " peers=" + b + " udp=" + dev.phonemod.phone.net.RelayClient.get().udp() + " fps=" + mc.getFps()); }, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().toggleShare(), null, 40, 0);
         step("159_screen_share", mc -> log("sharing: " + dev.phonemod.phone.call.CallManager.get().sharing()), null, 10, 0);
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 60, 0);

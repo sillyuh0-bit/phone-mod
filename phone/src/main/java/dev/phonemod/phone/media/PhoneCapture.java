@@ -79,37 +79,34 @@ public final class PhoneCapture {
         if (frame) lastRec = now;
         busy = true;
         final boolean wantShot = shot, wantFrame = frame, wantShare = share;
-        try {
-            Screenshot.takeScreenshot(target, image -> Images.WORKER.submit(() -> {
-                try {
-                    if (wantShot) {
-                        Images.Pixels px = toPixels(image, 2400);
-                        Path saved = Photos.save(px);
-                        Images.Pixels small = toPixels(image, 240);
-                        Minecraft.getInstance().execute(() -> {
-                            lastShot = saved;
-                            if (thumb == null) thumb = new DynImage("phone_shot_thumb", true);
-                            thumb.set(small.argb(), small.w(), small.h());
-                            thumbAt = System.currentTimeMillis();
-                        });
-                    }
-                    if (wantFrame && recording) Video.frame(toPixels(image, REC_MAX_H));
-                    if (wantShare && sink != null) sink.accept(toPixels(image, 720));
-                } catch (Throwable t) {
-                    System.err.println("[phone] screen capture failed: " + t);
-                } finally {
-                    image.close();
-                    busy = false;
+        boolean started = FastGrab.grab("phone", target, pic -> {
+            try {
+                ViewCapture.Src image = ViewCapture.Src.of(pic);
+                if (wantShot) {
+                    Images.Pixels px = toPixels(image, 2400);
+                    Path saved = Photos.save(px);
+                    Images.Pixels small = toPixels(image, 240);
+                    Minecraft.getInstance().execute(() -> {
+                        lastShot = saved;
+                        if (thumb == null) thumb = new DynImage("phone_shot_thumb", true);
+                        thumb.set(small.argb(), small.w(), small.h());
+                        thumbAt = System.currentTimeMillis();
+                    });
                 }
-            }));
-        } catch (Throwable t) {
-            busy = false;
-        }
+                if (wantFrame && recording) Video.frame(toPixels(image, REC_MAX_H));
+                if (wantShare && sink != null) sink.accept(toPixels(image, 720));
+            } catch (Throwable t) {
+                System.err.println("[phone] screen capture failed: " + t);
+            } finally {
+                busy = false;
+            }
+        });
+        if (!started) busy = false;
     }
 
     /** the picture, scaled down (averaging) so its taller side is at most max */
-    private static Images.Pixels toPixels(NativeImage img, int max) {
-        int iw = img.getWidth(), ih = img.getHeight();
+    private static Images.Pixels toPixels(ViewCapture.Src img, int max) {
+        int iw = img.w(), ih = img.h();
         int step = Math.max(1, (int) Math.ceil(Math.max(iw, ih) / (double) max));
         int w = iw / step, h = ih / step;
         int[] out = new int[w * h];
@@ -117,7 +114,7 @@ public final class PhoneCapture {
             for (int x = 0; x < w; x++) {
                 int r = 0, g = 0, b = 0, n = 0;
                 for (int dy = 0; dy < step; dy++) for (int dx = 0; dx < step; dx++) {
-                    int c = img.getPixel(x * step + dx, y * step + dy);
+                    int c = img.argb(x * step + dx, y * step + dy);
                     r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; n++;
                 }
                 out[y * w + x] = 0xFF000000 | (r / n) << 16 | (g / n) << 8 | (b / n);

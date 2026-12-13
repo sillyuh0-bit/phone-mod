@@ -32,8 +32,11 @@ public final class Settings {
     public boolean lowPower = false;
     /** camera / FaceTime picture: 0 low, 1 medium, 2 high (how often it updates and how sharp it is) */
     public int cameraQuality = 2;
+    /** FaceTime video sent: 0 data saver, 1 standard, 2 HD */
+    public int callVideoQuality = 2;
 
     /** the camera quality actually used */
+    public int callQ() { return Math.max(0, Math.min(2, callVideoQuality)); }
     public int camQ() { return Math.max(0, Math.min(2, cameraQuality)); }
     /** put the phone away when you get hit */
     public boolean putAwayWhenHit = true;

@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.18.0";
+    public static final String VERSION = "1.19.0";
 
     public static final int PROTOCOL = 1;
 
@@ -33,6 +33,7 @@ public final class RelayServer {
     final Backup backup;
     Snaps snaps;
     public Media media;
+    Udp udp;
     /** callId -> call */
     final Map<String, Call> calls = new ConcurrentHashMap<>();
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -96,7 +97,10 @@ public final class RelayServer {
                 # Videos (Messages and Instacraft): biggest single video, and space for all of them (MB)
                 max-video-mb=16
                 media-max-mb=2000
-                """.formatted(defaultPort));
+                # Call voice/video go over UDP on this port (default: the same number as port, which most hosts
+                # already open for UDP too). If it can't be used, calls just use the normal connection.
+                udp-port=%d
+                """.formatted(defaultPort, defaultPort));
             System.out.println("[relay] wrote default relay.properties");
         }
         try (InputStream in = Files.newInputStream(cfg)) { config.load(in); }
@@ -126,6 +130,7 @@ public final class RelayServer {
     /** closes the listening socket and every connection */
     public void stop() {
         stopping = true;
+        if (udp != null) udp.stop();
         ServerSocket ss = serverSocket;
         if (ss != null) try { ss.close(); } catch (IOException ignored) {}
         for (Conn c : online.values()) c.close();
@@ -137,6 +142,8 @@ public final class RelayServer {
     public void run() throws IOException {
         int port = Integer.parseInt(config.getProperty("port", "25590").trim());
         var exec = Executors.newVirtualThreadPerTaskExecutor();
+        udp = new Udp(this, Integer.parseInt(config.getProperty("udp-port", String.valueOf(port)).trim()));
+        udp.start();
         Thread reaper = Thread.ofPlatform().daemon().name("relay-reaper").start(this::reapLoop);
         try (ServerSocket server = new ServerSocket(port)) {
             serverSocket = server;

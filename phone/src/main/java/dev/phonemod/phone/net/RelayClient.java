@@ -74,6 +74,8 @@ public final class RelayClient {
     public boolean send(JsonObject json, byte[] data) {
         if (out == null || state != State.CONNECTED) return false;
         String t = json.has("t") ? json.get("t").getAsString() : "";
+        CallUdp u = udp;
+        if ((t.equals("a") || t.equals("v")) && u != null && u.send(json, data)) return true;
         if (t.equals("a")) {
             voice.offer(new Out(json, data));
             while (voice.size() > 25) voice.pollFirst(); // never send voice that's half a second old
@@ -229,9 +231,22 @@ public final class RelayClient {
         pinger.setDaemon(true);
         pinger.start();
 
+        send(msg("udp_req"), null); // an older relay just ignores this
+        final String udpHost = host;
+        try {
         while (true) {
             Frames.Frame f = Frames.read(in);
             if (f.type().equals("pong")) continue;
+            if (f.type().equals("udp")) {
+                try {
+                    CallUdp old = udp;
+                    if (old != null) old.close();
+                    udp = new CallUdp(udpHost, Integer.parseInt(f.str("port")), Long.parseLong(f.str("token")), () -> mediaSink);
+                } catch (Exception e) {
+                    System.out.println("[phone] no UDP for calls: " + e);
+                }
+                continue;
+            }
             // media is high-rate: give it to its handler directly, everything else on the game thread
             if (f.type().equals("v") || f.type().equals("a")) {
                 MediaSink sink = mediaSink;
@@ -240,7 +255,17 @@ public final class RelayClient {
             }
             Minecraft.getInstance().execute(() -> listener.accept(f));
         }
+        } finally {
+            CallUdp u = udp;
+            udp = null;
+            if (u != null) u.close();
+        }
     }
+
+    private volatile CallUdp udp;
+    /** true while call voice and video go over UDP */
+    public boolean udp() { CallUdp u = udp; return u != null && u.ready(); }
+    interface MediaSinkRef { MediaSink get(); }
 
     public interface MediaSink { void accept(Frames.Frame f); }
     private volatile MediaSink mediaSink;

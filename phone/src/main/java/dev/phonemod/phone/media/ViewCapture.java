@@ -114,35 +114,54 @@ public final class ViewCapture {
         photoRequest = null;
         List<Feed> feeds = FEEDS.stream().filter(f -> f.active && now - f.last >= f.intervalMs).toList();
         for (Feed f : feeds) f.last = now;
-        try {
-            Screenshot.takeScreenshot(source, image -> Images.WORKER.submit(() -> {
-                try {
-                    for (Feed f : feeds) if (f.active) f.sink.accept(sample(image, f.width, f.height, f.crop));
-                    if (photo != null) {
-                        int iw = image.getWidth(), ih = image.getHeight();
-                        int w = Math.min(iw, Math.round(ih * aspect));
-                        int h = Math.min(ih, Math.round(w / aspect));
-                        // keep photos a sensible size; zooming in doesn't add detail
-                        float scale = Math.min(1f, Math.max(pcrop, 0.5f));
-                        photo.accept(sample(image, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), pcrop));
-                    }
-                } catch (Throwable t) {
-                    System.err.println("[phone] capture failed: " + t);
-                } finally {
-                    image.close();
-                    busy = false;
+        boolean started = FastGrab.grab("view", source, pic -> {
+            try {
+                Src src = Src.of(pic);
+                for (Feed f : feeds) if (f.active) f.sink.accept(sample(src, f.width, f.height, f.crop));
+                if (photo != null) {
+                    int iw = pic.w(), ih = pic.h();
+                    int w = Math.min(iw, Math.round(ih * aspect));
+                    int h = Math.min(ih, Math.round(w / aspect));
+                    // keep photos a sensible size; zooming in doesn't add detail
+                    float scale = Math.min(1f, Math.max(pcrop, 0.5f));
+                    photo.accept(sample(src, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), pcrop));
                 }
-            }));
-        } catch (Throwable t) {
+            } finally {
+                busy = false;
+            }
+        });
+        if (!started) {
             busy = false;
+            if (photo != null) photoRequest = photo; // try again next frame
+        }
+    }
+
+    /** something to read pixels from (a vanilla screenshot or a fast grab) */
+    public interface Src {
+        int w();
+        int h();
+        int argb(int x, int y);
+        static Src of(NativeImage img) {
+            return new Src() {
+                public int w() { return img.getWidth(); }
+                public int h() { return img.getHeight(); }
+                public int argb(int x, int y) { return img.getPixel(x, y); }
+            };
+        }
+        static Src of(FastGrab.Pic p) {
+            return new Src() {
+                public int w() { return p.w(); }
+                public int h() { return p.h(); }
+                public int argb(int x, int y) { return p.argb(x, y); }
+            };
         }
     }
 
     /** portrait (9:16) centre crop of the screen, box-filtered down to w x h */
-    public static Images.Pixels sample(NativeImage img, int w, int h) { return sample(img, w, h, 1f); }
+    public static Images.Pixels sample(NativeImage img, int w, int h) { return sample(Src.of(img), w, h, 1f); }
 
-    static Images.Pixels sample(NativeImage img, int w, int h, float crop) {
-        int iw = img.getWidth(), ih = img.getHeight();
+    static Images.Pixels sample(Src img, int w, int h, float crop) {
+        int iw = img.w(), ih = img.h();
         float aspect = (float) w / h;
         int cw = Math.min(iw, Math.round(ih * aspect));
         int ch = Math.min(ih, Math.round(cw / aspect));
@@ -162,7 +181,7 @@ public final class ViewCapture {
                 for (int dy = 0; dy < stepY; dy++) {
                     int yy = Math.min(maxY, py + dy);
                     for (int dx = 0; dx < stepX; dx++) {
-                        int c = img.getPixel(Math.min(maxX, px + dx), yy);
+                        int c = img.argb(Math.min(maxX, px + dx), yy);
                         r += c >> 16 & 255;
                         gg += c >> 8 & 255;
                         bb += c & 255;

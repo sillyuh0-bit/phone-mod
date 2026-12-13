@@ -51,11 +51,46 @@ def run():
             except Exception: return
     threading.Thread(target=pinger, daemon=True).start()
 
+    # call media over UDP, like the mod (only the Notch bot: jeb_ stays on TCP so both paths get used)
+    udp = {'sock': None, 'token': 0, 'ready': False, 'got': 0, 'id': 0}
+    if os.environ.get('BOT_UDP', '1' if NAME == 'Notch' else '0') == '1':
+        send({'t': 'udp_req'})
+    def udp_start(port, token):
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp['sock'], udp['token'] = u, token
+        addr = ('127.0.0.1', port)
+        def hello():
+            while True:
+                u.sendto(b'NP' + struct.pack('>BBq', 1, 2 if udp['ready'] else 1, token), addr)
+                time.sleep(2 if udp['ready'] else 0.3)
+        def rx():
+            while True:
+                p, _ = u.recvfrom(4096)
+                if p[:2] != b'NP': continue
+                if p[3] in (1, 2):
+                    if not udp['ready']: print('bob: udp ready', flush=True)
+                    udp['ready'] = True
+                elif p[3] == 3:
+                    udp['got'] += 1
+                    if udp['got'] in (1, 50, 500): print('bob: udp media packets', udp['got'], flush=True)
+        threading.Thread(target=hello, daemon=True).start()
+        threading.Thread(target=rx, daemon=True).start()
+    def media(o, data):
+        if not udp['ready']:
+            send(o, data); return
+        j = json.dumps(o).encode()
+        msg = struct.pack('>i', len(j)) + j + data
+        udp['id'] += 1
+        n = max(1, (len(msg) + 1179) // 1180)
+        for i in range(n):
+            part = msg[i * 1180:(i + 1) * 1180]
+            udp['sock'].sendto(b'NP' + struct.pack('>BBqihh', 1, 3, udp['token'], udp['id'], i, n) + part, ('127.0.0.1', 25590))
+
     def stream(cid):
         i = 0
         while call['id'] == cid:
-            send({'t': 'v', 'callId': cid}, FRAMES[(i // 6) % 2])
-            send({'t': 'a', 'callId': cid}, b'\x00' * 640)
+            media({'t': 'v', 'callId': cid}, FRAMES[(i // 6) % 2])
+            media({'t': 'a', 'callId': cid}, b'\x00' * 640)
             i += 1
             time.sleep(0.2)
 
@@ -66,7 +101,9 @@ def run():
         o, data = recv()
         t = o.get('t')
         print('bob <', t, flush=True)
-        if t == 'request':
+        if t == 'udp':
+            udp_start(int(o['port']), int(o['token']))
+        elif t == 'request':
             send({'t': 'accept', 'uuid': o['from']['uuid']})
         elif t == 'contact_added':
             other = o['person']['uuid']

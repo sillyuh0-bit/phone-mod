@@ -56,7 +56,7 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
-tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8'; it.options.compilerArgs += ['-Xmaxerrs', '2000'] }
 
 // Prints public signatures of classes so API details can be checked from CI logs:
 //   gradle :phone:probe -Pclasses=net.minecraft.client.Screenshot,...

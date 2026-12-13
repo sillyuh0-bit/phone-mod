@@ -10,8 +10,8 @@ import dev.phonemod.phone.media.DynImage;
 import dev.phonemod.phone.media.Images;
 import dev.phonemod.phone.mixin.GameRendererAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -97,7 +97,7 @@ public final class SelfieView {
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
             GuiRenderState state = acc.phone$guiRenderState();
             state.reset();
-            GuiGraphics gg = new GuiGraphics(mc, state, -1, -1);
+            GuiGraphicsExtractor gg = new GuiGraphicsExtractor(mc, state, -1, -1);
             if (background.ready()) {
                 // mirrored: it's what's behind you
                 gg.blit(background.id, 0, 0, bw, bh, 1f, 0f, 0f, 1f);

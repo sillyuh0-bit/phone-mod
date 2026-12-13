@@ -44,7 +44,7 @@ public final class WeatherApp extends BaseApp {
         boolean dry = t > 1.5f; // deserts, savannas, badlands never get rain
         if (dry) { rain = false; snow = false; thunder = false; }
         String dim = lv.dimension().identifier().getPath();
-        long dt = lv.getDayTime();
+        long dt = lv.getOverworldClockTime();
         double hour = ((dt + 6000) % 24000) / 1000.0;
         int moon = (int) ((dt / 24000) % 8);
         String cond = thunder ? "Thunderstorms" : snow ? "Snow" : rain ? "Rain" : (hour > 6 && hour < 18.5 ? "Sunny" : "Clear");

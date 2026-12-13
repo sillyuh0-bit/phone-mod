@@ -126,7 +126,7 @@ public final class PhoneHand {
      * The phone for {@link #overlay()}: drawn flat over the HUD, but placed exactly where the 3D phone
      * in your hand is (same corners), so your arm still holds it.
      */
-    public static void renderFlat(net.minecraft.client.gui.GuiGraphics gg, float pt) {
+    public static void renderFlat(net.minecraft.client.gui.GuiGraphicsExtractor gg, float pt) {
         float[][] c = corners;
         if (c == null) return;
         Settings set = Settings.get();

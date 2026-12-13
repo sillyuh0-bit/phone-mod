@@ -167,7 +167,7 @@ public final class ClockApp extends BaseApp {
         Minecraft mc = Minecraft.getInstance();
         // a big analog clock showing the Minecraft world's time
         int cx = G.W / 2, cy = App.STATUS + 100, r = 52;
-        long dt = mc.level != null ? mc.level.getDayTime() : 6000;
+        long dt = mc.level != null ? mc.level.getOverworldClockTime() : 6000;
         double hours = ((dt + 6000) % 24000) / 1000.0; // 0 ticks = 6:00
         g.circle(cx, cy, r, 0xFF1C1C1E);
         for (int i = 0; i < 60; i++) {
@@ -189,7 +189,7 @@ public final class ClockApp extends BaseApp {
 
         int y = cy + r + 22;
         row(g, y, "Today", "Your time", PhoneRenderer.time());
-        long day = mc.level != null ? mc.level.getDayTime() / 24000 + 1 : 1;
+        long day = mc.level != null ? mc.level.getOverworldClockTime() / 24000 + 1 : 1;
         int h = (int) hours, m = (int) ((hours - h) * 60);
         row(g, y + 40, "Day " + day, mc.level != null && mc.level.isRaining() ? "In this world • Raining" : "In this world", fmtTime(h, m));
         contentHeight = 0;

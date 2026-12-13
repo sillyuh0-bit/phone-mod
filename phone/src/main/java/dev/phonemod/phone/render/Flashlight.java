@@ -3,7 +3,7 @@ package dev.phonemod.phone.render;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.Sounds;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
@@ -49,8 +49,8 @@ public final class Flashlight {
     }
 
     public static int brighten(int packed, int extra) {
-        int block = LightTexture.block(packed), sky = LightTexture.sky(packed);
-        return extra > block ? LightTexture.pack(extra, sky) : packed;
+        int block = LightCoordsUtil.block(packed), sky = LightCoordsUtil.sky(packed);
+        return extra > block ? LightCoordsUtil.pack(extra, sky) : packed;
     }
 
     /** every client tick: move the beam and rebuild the blocks it lights */

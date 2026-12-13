@@ -4,7 +4,7 @@ import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.PhoneMod;
 import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.render.PhoneHand;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -25,12 +25,12 @@ public final class PhoneScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // no dimming or blur: you look at the phone over the world
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (minecraft.level == null) {
             // no world (menus): there's no hand to hold it, so show the screen flat in the middle
             float k = height * 0.9f / G.H;

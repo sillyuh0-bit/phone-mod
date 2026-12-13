@@ -6,7 +6,7 @@ import dev.phonemod.phone.call.CallManager;
 import dev.phonemod.phone.data.Settings;
 import dev.phonemod.phone.net.RelayClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -23,10 +23,10 @@ public final class PhoneRenderer {
     private PhoneRenderer() {}
 
     /** draws the phone's screen at a scale of k GUI units per phone unit, top-left at (0,0) */
-    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt) { renderScreen(gg, k, mx, my, pt, false); }
+    public static void renderScreen(GuiGraphicsExtractor gg, float k, int mx, int my, float pt) { renderScreen(gg, k, mx, my, pt, false); }
 
     /** @param turned draw a landscape app a quarter turn round, into the phone's portrait screen */
-    public static void renderScreen(GuiGraphics gg, float k, int mx, int my, float pt, boolean turned) {
+    public static void renderScreen(GuiGraphicsExtractor gg, float k, int mx, int my, float pt, boolean turned) {
         var pose = gg.pose();
         pose.pushMatrix();
         pose.scale(k, k);
@@ -250,7 +250,7 @@ public final class PhoneRenderer {
     }
 
     /** banners in the top-left corner of the game screen, while the phone is away */
-    public static void renderHudBanners(GuiGraphics gg) {
+    public static void renderHudBanners(GuiGraphicsExtractor gg) {
         List<Phone.Banner> list = Phone.get().hudBanners();
         if (list.isEmpty()) return;
         var pose = gg.pose();

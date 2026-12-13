@@ -56,7 +56,6 @@ public final class Phone {
             shownY += (ty - shownY) * k;
         }
     }
-    }
 
     private static final Phone INSTANCE = new Phone();
     public static Phone get() { return INSTANCE; }

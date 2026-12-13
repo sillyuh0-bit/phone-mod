@@ -52,6 +52,14 @@ jobs:
           mkdir -p relay-data && cp $GITHUB_WORKSPACE/ci/roles.json relay-data/roles.json
           nohup java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar > relay.log 2>&1 &
           sleep 2
+          # a relay that has moved (to the one above): phones that reach it are sent on
+          mkdir -p /tmp/oldrelay && cd /tmp/oldrelay
+          printf 'port=25610\nonline-mode=false\nredirect=127.0.0.1:25590\n' > relay.properties
+          nohup java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar > relay.log 2>&1 &
+          cd /tmp/relay
+          sleep 2
+          # admin commands to the running standalone relay
+          (java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar cmd roles; java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar cmd discord) > admin.txt 2>&1 || true
           nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > bob.log 2>&1 &
           BOT_NAME=jeb_ BOT_UUID=853c80ef-3c37-49fd-aa49-938b674adae6 nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > jeb.log 2>&1 &
 
@@ -104,6 +112,24 @@ jobs:
           cp phone/run/logs/latest.log /tmp/sodium-client.log 2>/dev/null || true
           grep -q "sodium run ok" sodiumtest-out.txt
 
+      - name: Oracle install script (as on a fresh server)
+        if: steps.build.outcome == 'success' && !contains(github.event.head_commit.message, '[probe]')
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/inst && cp relay/build/libs/phone-relay-*.jar /tmp/inst/phone-relay.jar && cp relay/oracle/install-relay.sh /tmp/inst/
+          mkdir -p /tmp/mig/relay-data && cp /tmp/relay/relay-data/data.json /tmp/relay/relay-data/roles.json /tmp/mig/relay-data/ 2>/dev/null || true
+          (cd /tmp/mig && zip -qr /tmp/inst/relay-data.zip relay-data) || true
+          {
+            sudo bash /tmp/inst/install-relay.sh 25620
+            echo "---- help"; phonerelay help
+            echo "---- roles (migrated)"; phonerelay roles
+            echo "---- discord"; phonerelay discord https://discord.gg/test123; phonerelay discord
+            echo "---- listening"; sudo ss -lntup | grep -E '2562[01]' || true
+            echo "---- reinstall (update)"; sudo bash /tmp/inst/install-relay.sh 25620 | tail -3
+            phonerelay roles
+          } > /tmp/install.txt 2>&1 || true
+          mkdir -p /tmp/out/logs; cp /tmp/install.txt /tmp/out/logs/ || true
+
       - name: Publish jars, screenshots and logs to the ci-output branch
         if: always()
         run: |
@@ -117,7 +143,8 @@ jobs:
           cp probe-out.txt build-out.txt gametest-out.txt worldtest-out.txt /tmp/out/logs/ 2>/dev/null || true
           cp /tmp/world-client.log /tmp/out/logs/world-client.log 2>/dev/null || cp phone/run/logs/latest.log /tmp/out/logs/world-client.log 2>/dev/null || true
           find . -path '*clientGameTest*' -name 'crash-*.txt' -exec cp {} /tmp/out/logs/ \; 2>/dev/null || true
-          cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/relay/jeb.log /tmp/out/logs/ 2>/dev/null || true
+          cp /tmp/relay/relay.log /tmp/relay/bob.log /tmp/relay/jeb.log /tmp/relay/admin.txt /tmp/out/logs/ 2>/dev/null || true
+          cp /tmp/oldrelay/relay.log /tmp/out/logs/oldrelay.log 2>/dev/null || true
           echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} worldtest=${{ steps.worldtest.outcome }} sodium=${{ steps.sodiumtest.outcome }}" > /tmp/out/RESULT.txt
           cd /tmp/out
           git init -q -b ci-output

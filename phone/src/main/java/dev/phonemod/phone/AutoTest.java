@@ -42,7 +42,8 @@ public final class AutoTest {
         log("enabled");
         step(null, mc -> {
             mc.options.renderDistance().set(4);
-            Settings.get().relay = "127.0.0.1:25590";
+            // an "old" relay that has moved: it sends the phone on to the real one
+            Settings.get().relay = "127.0.0.1:25610";
             Settings.get().caseColor = 0xFFD8202A;
             Settings.get().wallpaper = "w:meadow";
             RelayClient.get().reconnect();
@@ -400,7 +401,7 @@ public final class AutoTest {
                 if (p != null && p.all != null) for (var c : p.all) if (c.replyTo == null && !c.by.equals(Net.me())) { dev.phonemod.phone.net.GramClient.pinComment(p, c); break; } } }, null, 20, 0);
         step(null, mc -> { var f = dev.phonemod.phone.net.GramClient.following; if (!f.isEmpty()) dev.phonemod.phone.net.GramClient.open(f.get(0)); }, null, 30, 0);
         step("150c_gram_pinned", mc -> { var f = dev.phonemod.phone.net.GramClient.following; var p = f.isEmpty() ? null : dev.phonemod.phone.net.GramClient.posts.get(f.get(0).id);
-            log("pinned: " + (p == null ? null : p.pinned) + " roles bob=" + dev.phonemod.phone.net.Roles.of(BOB).size() + " jeb=" + dev.phonemod.phone.net.Roles.of(JEB).size() + " discord=" + dev.phonemod.phone.net.Roles.discord); }, null, 10, 0);
+            log("pinned: " + (p == null ? null : p.pinned) + " roles bob=" + dev.phonemod.phone.net.Roles.of(BOB).size() + " jeb=" + dev.phonemod.phone.net.Roles.of(JEB).size() + " discord=" + dev.phonemod.phone.net.Roles.discord + " relay=" + Settings.get().relay); }, null, 10, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("discord"); }, null, 100, 0);
         step("150d_discord", mc -> {}, null, 5, 0);
         step(null, mc -> { Phone.get().goHome(); Phone.get().open("contacts"); var a = Phone.get().app("contacts"); for (int i = 0; i < 4; i++) a.back(); }, null, 30, 0);

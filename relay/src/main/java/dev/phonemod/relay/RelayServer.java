@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.20.0";
+    public static final String VERSION = "1.21.0";
 
     public static final int PROTOCOL = 1;
 
@@ -66,7 +66,49 @@ public final class RelayServer {
     private volatile boolean stopping;
 
     public static void main(String[] args) throws Exception {
-        new RelayServer(Path.of(".")).run();
+        // "java -jar phone-relay.jar cmd role add Steve Content Creator": a command to the running relay
+        if (args.length > 0 && args[0].equalsIgnoreCase("cmd")) {
+            System.exit(AdminSocket.client(Path.of("."), java.util.Arrays.copyOfRange(args, 1, args.length)));
+            return;
+        }
+        RelayServer r = new RelayServer(Path.of("."));
+        AdminSocket.start(r, Path.of("."));
+        // commands typed into the console work too
+        Thread console = new Thread(() -> {
+            try (var in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in))) {
+                String line;
+                while ((line = in.readLine()) != null) {
+                    line = line.trim();
+                    if (line.startsWith("/")) line = line.substring(1);
+                    if (line.startsWith("phonerelay ")) line = line.substring(11);
+                    if (line.isEmpty()) continue;
+                    if (line.equals("stop")) { r.stop(); System.exit(0); }
+                    Admin.run(r, line.split("\\s+"), System.out::println);
+                }
+            } catch (Exception ignored) {}
+        }, "relay-console");
+        console.setDaemon(true);
+        console.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(r::stop));
+        r.run();
+    }
+
+    // ---------- moving to another host ----------
+
+    /** where phones are sent instead of being served here ("" = nowhere, work normally) */
+    public String redirect() { return config.getProperty("redirect", "").trim(); }
+
+    public void setRedirect(String to) {
+        config.setProperty("redirect", to == null ? "" : to.trim());
+        try {
+            Path cfg = base.resolve("relay.properties");
+            String text = Files.readString(cfg);
+            String line = "redirect=" + config.getProperty("redirect");
+            text = text.matches("(?s).*(^|\\n)redirect=.*") ? text.replaceAll("(?m)^redirect=.*$", java.util.regex.Matcher.quoteReplacement(line))
+                : text + (text.endsWith("\n") ? "" : "\n") + "# phones are sent to this relay instead (moving hosts); empty = work normally\n" + line + "\n";
+            Files.writeString(cfg, text);
+        } catch (IOException e) { System.err.println("[relay] couldn't save redirect: " + e); }
+        if (!redirect().isEmpty()) for (Conn c : online.values()) c.moved(redirect());
     }
 
     /** @param base folder for relay.properties and relay-data (the plugin's data folder when run as a plugin) */

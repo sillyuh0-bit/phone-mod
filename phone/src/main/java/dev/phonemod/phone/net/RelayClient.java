@@ -196,6 +196,7 @@ public final class RelayClient {
         Frames.write(o, hello, null);
 
         Frames.Frame ch = Frames.read(in);
+        if (ch.type().equals("moved")) { moveTo(ch.str("to")); throw new IOException("relay moved"); }
         if (!ch.type().equals("challenge")) throw new IOException("unexpected " + ch.type());
         if (ch.bool("onlineMode")) {
             try {
@@ -237,6 +238,7 @@ public final class RelayClient {
         while (true) {
             Frames.Frame f = Frames.read(in);
             if (f.type().equals("pong")) continue;
+            if (f.type().equals("moved")) { moveTo(f.str("to")); throw new IOException("relay moved"); }
             if (f.type().equals("udp")) {
                 try {
                     CallUdp old = udp;
@@ -260,6 +262,19 @@ public final class RelayClient {
             udp = null;
             if (u != null) u.close();
         }
+    }
+
+    /** the relay told us it lives somewhere else now: remember the new address and go there */
+    private void moveTo(String to) {
+        if (to == null || to.isBlank()) return;
+        String addr = to.trim();
+        System.out.println("[phone] relay moved to " + addr);
+        Minecraft.getInstance().execute(() -> {
+            Settings.get().relay = addr;
+            Settings.get().save();
+        });
+        Settings.get().relay = addr;
+        wake = true;
     }
 
     private volatile CallUdp udp;

@@ -148,8 +148,22 @@ final class Conn {
       }
    }
 
+   /** this relay has moved: the phone switches to the new address and reconnects there */
+   void moved(String to) {
+      JsonObject m = msg("moved");
+      m.addProperty("to", to);
+      synchronized (this.writeLock) {
+         try { if (this.out != null) Frames.write(this.out, m, null); } catch (IOException ignored) {}
+      }
+      this.close();
+   }
+
    private boolean handshake(DataInputStream in) throws IOException {
       Frames.Frame hello = Frames.read(in);
+      if (hello.type().equals("hello") && !this.relay.redirect().isEmpty()) {
+         this.moved(this.relay.redirect());
+         return false;
+      }
       if (!hello.type().equals("hello")) {
          return false;
       } else {

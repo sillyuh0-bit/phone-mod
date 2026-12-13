@@ -155,7 +155,7 @@ public final class DiscordApp extends BaseApp {
         Sounds.play(Sounds.TAP);
         joinedAt = System.currentTimeMillis();
         lastOpened = url;
-        try { Util.getPlatform().openUri(URI.create(url)); } catch (Exception e) {
+        try { dev.phonemod.phone.OsOpen.uri(URI.create(url)); } catch (Exception e) {
             Phone.get().notify("Discord", "Couldn't open " + url, null, "discord", null);
         }
     }

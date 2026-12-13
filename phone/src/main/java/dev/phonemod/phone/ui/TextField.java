@@ -1,7 +1,6 @@
 package dev.phonemod.phone.ui;
 
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.function.Consumer;
 
@@ -47,14 +46,14 @@ public final class TextField {
 
     public boolean key(int key, int mods) {
         if (!focused) return false;
-        boolean ctrl = (mods & GLFW.GLFW_MOD_CONTROL) != 0 || (mods & GLFW.GLFW_MOD_SUPER) != 0;
+        boolean ctrl = (mods & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0 || (mods & com.mojang.blaze3d.platform.InputConstants.MOD_SUPER) != 0;
         switch (key) {
-            case GLFW.GLFW_KEY_ESCAPE -> { focused = false; return true; }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> { focused = false; return true; }
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> {
                 if (!text.isBlank()) onSubmit.accept(text.trim());
                 return true;
             }
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> {
                 if (!text.isEmpty()) dev.phonemod.phone.Sounds.key(true);
                 if (ctrl) {
                     String t = text.stripTrailing();
@@ -68,7 +67,7 @@ public final class TextField {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_V -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_V -> {
                 if (ctrl) {
                     String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
                     if (clip != null) insert(clip.replace("\n", " "));
@@ -76,7 +75,7 @@ public final class TextField {
                 }
                 return true;
             }
-            case GLFW.GLFW_KEY_A -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_A -> {
                 if (ctrl) { text = ""; return true; }
                 return true;
             }

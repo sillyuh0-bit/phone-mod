@@ -1,7 +1,7 @@
 package dev.phonemod.phone.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.phonemod.phone.mixin.CameraAccessor;
 import net.minecraft.client.Camera;
@@ -72,7 +72,7 @@ public final class SelfieCam {
             pass = true;
             acc.phone$setFov(fov);
             reextract(gr, delta);
-            gr.renderLevel(delta);
+            gr.renderLevel();
         } catch (Throwable e) {
             failed = true;
             if (!warned) { warned = true; System.err.println("[phone] camera pass failed: " + e); e.printStackTrace(); }
@@ -97,7 +97,7 @@ public final class SelfieCam {
         Minecraft mc = Minecraft.getInstance();
         Camera cam = gr.mainCamera();
         float pt = delta.getGameTimeDeltaPartialTick(false);
-        ((dev.phonemod.phone.mixin.GameRendererAccessor) gr).phone$extractCamera(delta, pt, cam.getCameraEntityPartialTicks(delta));
+        ((dev.phonemod.phone.mixin.GameRendererAccessor) gr).phone$extractCamera(delta, pt);
         mc.levelExtractor.extract(delta, cam, pt);
     }
 
@@ -162,7 +162,7 @@ public final class SelfieCam {
             pass = true;
             acc.phone$setFov(passFov);
             reextract(gr, delta);
-            gr.renderLevel(delta);
+            gr.renderLevel();
         } catch (Throwable e) {
             failed = true;
             if (!warned) { warned = true; System.err.println("[phone] front camera failed, using the simple one: " + e); e.printStackTrace(); }

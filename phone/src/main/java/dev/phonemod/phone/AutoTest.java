@@ -11,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,7 +78,7 @@ public final class AutoTest {
         step(null, mc -> Phone.get().open("messages"), null, 5, 0);
         step("33_held_messages", mc -> MessagesApp.INSTANCE.openThread(BOB), null, 20, 0);
         step(null, mc -> { Settings.get().installed.add("railrunners"); Phone.get().open("railrunners"); }, null, 10, 0);
-        step("34_held_railrunners", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_UP, 0), null, 40, 0);
+        step("34_held_railrunners", mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_UP, 0), null, 40, 0);
         step("35_raising", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 3, 0);
         step("36_focus_home", mc -> {}, null, 20, 0);
         step("36d_focus_panel", mc -> { var h = Phone.get().current(); h.mouseClicked(90, 30, 0); h.mouseDragged(90, 120, 0, 80); h.mouseDragged(90, 190, 0, 70); h.mouseReleased(90, 190, 0); }, null, 15, 0);
@@ -110,7 +109,7 @@ public final class AutoTest {
         step("37b_dark_corner", mc -> { Settings.get().darkMode = true; Settings.get().caseColor = 0xFF7B3FE4; Phone.get().goHome(); }, null, 15, 0);
         step(null, mc -> { Settings.get().darkMode = false; Settings.get().caseColor = 0xFFD8202A; }, null, 1, 0);
         step("38_focus_camera", mc -> Phone.get().open("camera"), null, 30, 0);
-        step("38a_camera_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 16, 0);
+        step("38a_camera_shot", mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_SPACE, 0), null, 16, 0);
         step("38b_camera_selfie", mc -> click(mc, dev.phonemod.phone.ui.G.W - 35, dev.phonemod.phone.ui.G.H - 50), null, 40, 0);
         step("38w_selfie_wide", mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(0), null, 20, 0);
         step(null, mc -> ((dev.phonemod.phone.apps.CameraApp) Phone.get().current()).setZoom(1), null, 5, 0);
@@ -120,10 +119,10 @@ public final class AutoTest {
         step(null, mc -> Phone.get().focus(), null, 20, 0);
         step("38b1_third_person_ref", mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT), null, 10, 0);
         step(null, mc -> mc.options.setCameraType(CameraType.FIRST_PERSON), null, 5, 0);
-        step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_SPACE, 0), null, 20, 0);
-        step("38b3_portrait", mc -> Phone.get().current().keyPressed(GLFW.GLFW_KEY_RIGHT, 0), null, 25, 0);
+        step("38b2_selfie_shot", mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_SPACE, 0), null, 20, 0);
+        step("38b3_portrait", mc -> Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT, 0), null, 25, 0);
         step(null, mc -> log("selfie ready = " + dev.phonemod.phone.render.SelfieView.ready()), null, 1, 0);
-        step("38c_shaders_back_camera", mc -> { Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0); Phone.get().current().keyPressed(GLFW.GLFW_KEY_LEFT, 0);
+        step("38c_shaders_back_camera", mc -> { Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_LEFT, 0); Phone.get().current().keyPressed(com.mojang.blaze3d.platform.InputConstants.KEY_LEFT, 0);
             dev.phonemod.phone.render.Shaders.fake = true; }, null, 30, 0);
         step("38d_shaders_held_camera", mc -> mc.gui.setScreen(null), null, 25, 0);
         step("38e_shaders_home", mc -> { Phone.get().goHome(); Phone.get().focus(); }, null, 25, 0);
@@ -491,7 +490,7 @@ public final class AutoTest {
             if (child instanceof net.minecraft.client.gui.components.AbstractButton b
                 && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
                 && t.getKey().equals(key)) {
-                b.onPress(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                b.onPress(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, 0, 0));
                 log("pressed " + key);
                 return;
             }

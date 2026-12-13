@@ -10,7 +10,6 @@ import dev.phonemod.phone.ui.G;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Path;
 
@@ -77,16 +76,16 @@ public final class RailRunnersApp extends App {
     @Override
     public boolean keyPressed(int key, int mods) {
         switch (key) {
-            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A -> game.left();
-            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> game.right();
-            case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_SPACE -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_LEFT, com.mojang.blaze3d.platform.InputConstants.KEY_A -> game.left();
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT, com.mojang.blaze3d.platform.InputConstants.KEY_D -> game.right();
+            case com.mojang.blaze3d.platform.InputConstants.KEY_UP, com.mojang.blaze3d.platform.InputConstants.KEY_W, com.mojang.blaze3d.platform.InputConstants.KEY_SPACE -> {
                 if (game.state == Game.State.OVER) game.start();
                 else if (game.state == Game.State.PAUSED) game.togglePause();
                 else game.up();
             }
-            case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_S -> game.down();
-            case GLFW.GLFW_KEY_P -> game.togglePause();
-            case GLFW.GLFW_KEY_ENTER -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_DOWN, com.mojang.blaze3d.platform.InputConstants.KEY_S -> game.down();
+            case com.mojang.blaze3d.platform.InputConstants.KEY_P -> game.togglePause();
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN -> {
                 if (game.state == Game.State.REVIVE) game.revive();
                 else if (game.state == Game.State.OVER || game.state == Game.State.READY) game.start();
             }

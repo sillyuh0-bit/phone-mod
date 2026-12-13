@@ -18,7 +18,6 @@ import dev.phonemod.phone.render.SelfieView;
 import dev.phonemod.phone.ui.Emoji;
 import dev.phonemod.phone.ui.G;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -753,8 +752,8 @@ public final class SnapApp extends BaseApp {
     public boolean keyPressed(int key, int mods) {
         if (!editingCaption) return false;
         switch (key) {
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER, GLFW.GLFW_KEY_ESCAPE -> editingCaption = false;
-            case GLFW.GLFW_KEY_BACKSPACE -> { if (!caption.isEmpty()) caption = caption.substring(0, caption.length() - 1); }
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER, com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> editingCaption = false;
+            case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> { if (!caption.isEmpty()) caption = caption.substring(0, caption.length() - 1); }
             default -> {}
         }
         return true;

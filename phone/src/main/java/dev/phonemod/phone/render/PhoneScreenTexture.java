@@ -1,11 +1,11 @@
 package dev.phonemod.phone.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.GpuFormat;
 import dev.phonemod.phone.Ids;
 import dev.phonemod.phone.Phone;
 import dev.phonemod.phone.mixin.GameRendererAccessor;
@@ -56,7 +56,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
         // let go of old textures only a few frames later (some drivers still read them for a moment)
         while (!retired.isEmpty() && (int) retired.peek()[2] < frameNo - 3) {
             Object[] r = retired.poll();
-            try { ((com.mojang.blaze3d.textures.GpuTextureView) r[0]).close(); ((GpuTexture) r[1]).close(); } catch (Throwable ignored) {}
+            try { ((com.mojang.renderpearl.api.textures.GpuTextureView) r[0]).close(); ((GpuTexture) r[1]).close(); } catch (Throwable ignored) {}
         }
         if (texture == null || w < width || h < height) {
             int nw = Math.max(width, texture == null ? 0 : w), nh = Math.max(height, texture == null ? 0 : h);
@@ -160,7 +160,7 @@ public final class PhoneScreenTexture extends AbstractTexture {
     private static RenderTarget target(boolean landscape, int w, int h) {
         RenderTarget t = landscape ? landscapeTarget : portraitTarget;
         if (t == null) {
-            t = new com.mojang.blaze3d.pipeline.TextureTarget("Phone screen (" + (landscape ? "landscape" : "portrait") + ")", w, h, true, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            t = new com.mojang.blaze3d.pipeline.TextureTarget("Phone screen (" + (landscape ? "landscape" : "portrait") + ")", w, h, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, com.mojang.renderpearl.api.GpuFormat.D32_FLOAT);
             if (landscape) landscapeTarget = t; else portraitTarget = t;
         } else if (t.width != w || t.height != h) {
             t.resize(w, h);

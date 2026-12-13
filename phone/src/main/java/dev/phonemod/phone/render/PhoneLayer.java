@@ -44,7 +44,7 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         if (true) {
             // held up: the arm is raised toward the face; stand the phone up in the hand, screen toward them
             ps.translate(cx * p, 13.125f * p, -2.75f * p);
-            ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UPRIGHT));
+            ps.rotate(com.mojang.math.Axis.XP.rotationDegrees(UPRIGHT));
             x0 = -hw * p; x1 = hw * p;
             y0 = -hh * p; y1 = hh * p;
             z0 = -th * p; z1 = 0;

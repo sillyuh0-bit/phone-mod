@@ -1827,8 +1827,8 @@ public final class GramApp extends BaseApp {
         if (searchField.key(key, mods)) return true;
         if (view == View.REELS) {
             int n = GramClient.reels().size();
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN) { reel = Math.min(Math.max(0, n - 1), reel + 1); return true; }
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP) { reel = Math.max(0, reel - 1); return true; }
+            if (key == org.lwjgl.glfw.com.mojang.blaze3d.platform.InputConstants.KEY_DOWN) { reel = Math.min(Math.max(0, n - 1), reel + 1); return true; }
+            if (key == org.lwjgl.glfw.com.mojang.blaze3d.platform.InputConstants.KEY_UP) { reel = Math.max(0, reel - 1); return true; }
         }
         return false;
     }

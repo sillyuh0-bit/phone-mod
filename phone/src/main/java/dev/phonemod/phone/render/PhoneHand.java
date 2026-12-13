@@ -192,7 +192,7 @@ public final class PhoneHand {
             ps.scale(1f, stretch, 1f);
         }
         Minecraft mc = Minecraft.getInstance();
-        AvatarRenderer<?> renderer = mc.getEntityRenderDispatcher().getPlayerRenderer(player);
+        AvatarRenderer<?> renderer = (AvatarRenderer<?>) mc.getEntityRenderDispatcher().getRenderer(player);
         var skin = player.getSkin().body().texturePath();
         if (arm == HumanoidArm.RIGHT) {
             renderer.renderRightHand(ps, collector, light, skin, player.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE));

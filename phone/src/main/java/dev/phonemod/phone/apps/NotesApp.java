@@ -5,7 +5,6 @@ import dev.phonemod.phone.api.App;
 import dev.phonemod.phone.data.Json;
 import dev.phonemod.phone.ui.G;
 import dev.phonemod.phone.ui.Theme;
-import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -204,18 +203,18 @@ public final class NotesApp extends BaseApp {
     @Override
     public boolean keyPressed(int key, int mods) {
         if (editing == null || confirmDelete) return false;
-        boolean ctrl = (mods & GLFW.GLFW_MOD_CONTROL) != 0 || (mods & GLFW.GLFW_MOD_SUPER) != 0;
+        boolean ctrl = (mods & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0 || (mods & com.mojang.blaze3d.platform.InputConstants.MOD_SUPER) != 0;
         switch (key) {
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> type("\n");
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> type("\n");
+            case com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE -> {
                 if (editing.text.isEmpty()) return false; // leaves the note
                 int cut = editing.text.offsetByCodePoints(editing.text.length(), -1);
                 editing.text = editing.text.substring(0, cut);
                 touched();
                 Sounds.key(true);
             }
-            case GLFW.GLFW_KEY_V -> { if (ctrl) { String c = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard(); if (c != null) type(c); } }
-            case GLFW.GLFW_KEY_ESCAPE -> closeNote();
+            case com.mojang.blaze3d.platform.InputConstants.KEY_V -> { if (ctrl) { String c = net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard(); if (c != null) type(c); } }
+            case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> closeNote();
             default -> {}
         }
         return true;

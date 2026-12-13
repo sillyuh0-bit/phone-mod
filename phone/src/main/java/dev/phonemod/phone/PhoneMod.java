@@ -28,13 +28,12 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.UUID;
 
 public final class PhoneMod implements ClientModInitializer {
     public static KeyMapping PHONE_KEY, USE_KEY, CURSOR_KEY, POINTER_KEY, LANDSCAPE_KEY, SHOT_KEY, RECORD_KEY;
-    private static final int[] HELD_KEYS = {GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_DOWN};
+    private static final int[] HELD_KEYS = {com.mojang.blaze3d.platform.InputConstants.KEY_LEFT, com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT, com.mojang.blaze3d.platform.InputConstants.KEY_UP, com.mojang.blaze3d.platform.InputConstants.KEY_DOWN};
     private static final boolean[] heldDown = new boolean[HELD_KEYS.length];
     private static int statusTimer;
 
@@ -42,13 +41,13 @@ public final class PhoneMod implements ClientModInitializer {
     public void onInitializeClient() {
         if (Boolean.getBoolean("phone.disable")) return; // only used by the CI comparison run
         KeyMapping.Category cat = KeyMapping.Category.register(Ids.of("phone"));
-        PHONE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, cat));
-        USE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.use", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, cat));
-        CURSOR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, cat));
-        POINTER_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, cat));
-        LANDSCAPE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.landscape", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, cat));
-        SHOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.screenshot", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6, cat));
-        RECORD_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.record", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, cat));
+        PHONE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.toggle", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_K, cat));
+        USE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.use", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_J, cat));
+        CURSOR_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.cursor", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_LALT, cat));
+        POINTER_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.pointer", InputConstants.Type.KEYBOARD, -1, cat));
+        LANDSCAPE_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.landscape", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_O, cat));
+        SHOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.screenshot", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_F6, cat));
+        RECORD_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.phone.record", InputConstants.Type.KEYBOARD, com.mojang.blaze3d.platform.InputConstants.KEY_F7, cat));
 
         Phone p = Phone.get();
         p.register(new PhoneApp(false), false);

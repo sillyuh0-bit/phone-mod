@@ -16,5 +16,5 @@ public interface GameRendererAccessor {
 
     /** fills in the camera's part of this frame's render state (26.1: the world is drawn from it) */
     @org.spongepowered.asm.mixin.gen.Invoker("extractCamera")
-    void phone$extractCamera(net.minecraft.client.DeltaTracker delta, float partialTick, float cameraEntityPartialTick);
+    void phone$extractCamera(net.minecraft.client.DeltaTracker delta, float partialTick);
 }

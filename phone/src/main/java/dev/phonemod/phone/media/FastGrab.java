@@ -1,10 +1,10 @@
 package dev.phonemod.phone.media;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.systems.CommandEncoder;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,7 +60,7 @@ public final class FastGrab {
             enc.copyTextureToBuffer(tex, buf, 0L, () -> {
                 int[] px = slot.pixels;
                 if (px == null || px.length != w * h) px = new int[w * h];
-                try (com.mojang.blaze3d.buffers.GpuBufferSlice.MappedView view = buf.map(true, false)) {
+                try (com.mojang.renderpearl.api.buffers.GpuBufferSlice.MappedView view = buf.map(true, false)) {
                     view.data().asIntBuffer().get(px, 0, w * h);
                 } catch (Throwable t) {
                     slot.busy = false;

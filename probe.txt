@@ -1,9 +1,0 @@
-priv:net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer
-priv:net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState
-priv:net.minecraft.client.renderer.state.level.PlayerRenderState
-net.minecraft.client.input.KeyEvent
-net.minecraft.client.Minecraft
-list:OpenUri|openUri|UriOpener|Browser|LinkOpener|SDLMisc
-priv:net.minecraft.client.renderer.GameRenderer
-priv:net.minecraft.client.gui.render.GuiRenderer
-code:net.minecraft.client.gui.render.GuiRenderer

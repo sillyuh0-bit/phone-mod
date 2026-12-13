@@ -26,7 +26,7 @@ public final class BackView {
         RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (target == null || target.width != main.width || target.height != main.height) {
             if (target != null) target.destroyBuffers();
-            target = new TextureTarget("Phone back camera", main.width, main.height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            target = new TextureTarget("Phone back camera", main.width, main.height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
         }
         SelfieCam.renderBack(gr, delta, target, main.width, main.height, fov);
     }

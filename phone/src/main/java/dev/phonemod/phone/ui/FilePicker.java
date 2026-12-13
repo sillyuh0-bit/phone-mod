@@ -52,6 +52,6 @@ public final class FilePicker {
 
     /** shows a folder in the computer's file browser */
     public static void reveal(Path dir) {
-        try { net.minecraft.util.Util.getPlatform().openPath(dir); } catch (Throwable ignored) {}
+        try { dev.phonemod.phone.OsOpen.path(dir); } catch (Throwable ignored) {}
     }
 }

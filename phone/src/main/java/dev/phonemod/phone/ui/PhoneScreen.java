@@ -10,7 +10,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /** Open while you're using the phone: gives you a cursor and keyboard. The world keeps going behind it. */
 public final class PhoneScreen extends Screen {
@@ -203,13 +202,13 @@ public final class PhoneScreen extends Screen {
         App app = app();
         if (app.typing()) {
             if (app.keyPressed(key, e.modifiers())) return true;
-            if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
+            if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) { onClose(); return true; }
             return true;
         }
         if (app.keyPressed(key, e.modifiers())) return true;
-        if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
-        if (key == GLFW.GLFW_KEY_BACKSPACE) { Phone.get().back(); return true; }
-        if (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_H) { homeGesture(); return true; }
+        if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) { onClose(); return true; }
+        if (key == com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE) { Phone.get().back(); return true; }
+        if (key == com.mojang.blaze3d.platform.InputConstants.KEY_HOME || key == com.mojang.blaze3d.platform.InputConstants.KEY_H) { homeGesture(); return true; }
         if (PhoneMod.PHONE_KEY.matches(e)) {
             Phone.get().putAway();
             return true;

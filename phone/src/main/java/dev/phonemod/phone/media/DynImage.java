@@ -37,7 +37,7 @@ public final class DynImage {
             NativeImage img = new NativeImage(width, height, false);
             tex = smooth ? new DynamicTexture(id::toString, img) {
                 { sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache()
-                    .getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR); }
+                    .getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR); }
             } : new DynamicTexture(id::toString, img);
             Minecraft.getInstance().getTextureManager().register(id, tex);
             w = width;

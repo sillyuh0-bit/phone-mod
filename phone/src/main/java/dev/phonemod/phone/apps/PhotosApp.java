@@ -532,8 +532,8 @@ public final class PhotosApp extends BaseApp {
     @Override
     public boolean keyPressed(int key, int mods) {
         if (openIndex >= 0 && !sharing) {
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT && openIndex < shownList.size() - 1) { openIndex++; swipeShown += G.W + 12; return true; }
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT && openIndex > 0) { openIndex--; swipeShown -= G.W + 12; return true; }
+            if (key == org.lwjgl.glfw.com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT && openIndex < shownList.size() - 1) { openIndex++; swipeShown += G.W + 12; return true; }
+            if (key == org.lwjgl.glfw.com.mojang.blaze3d.platform.InputConstants.KEY_LEFT && openIndex > 0) { openIndex--; swipeShown -= G.W + 12; return true; }
         }
         return false;
     }

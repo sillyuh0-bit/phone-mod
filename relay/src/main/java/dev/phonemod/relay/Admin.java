@@ -24,7 +24,79 @@ public final class Admin {
             }
             return;
         }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("online")) { online(relay, out); return; }
+        if (args.length >= 1 && (args[0].equalsIgnoreCase("users") || args[0].equalsIgnoreCase("search"))) {
+            boolean pageOnly = args.length == 2 && args[1].matches("\\d+");
+            users(relay, args.length > 1 && !pageOnly ? args[1] : "", pageOnly ? parseInt(args[1]) : args.length > 2 ? parseInt(args[2]) : 1, out);
+            return;
+        }
+        if (args.length >= 1 && args[0].equalsIgnoreCase("whois")) {
+            if (args.length < 2) { out.accept("/phonerelay whois <player>"); return; }
+            whois(relay, args[1], out);
+            return;
+        }
         run2(relay, args, out);
+    }
+
+    private static int parseInt(String s) { try { return Math.max(1, Integer.parseInt(s)); } catch (Exception e) { return 1; } }
+
+    /** everyone connected right now, and which server they're on (when they share it) */
+    private static void online(RelayServer relay, Consumer<String> out) {
+        java.util.List<Conn> list = new java.util.ArrayList<>(relay.online.values());
+        list.removeIf(c -> c.name == null);
+        list.sort(java.util.Comparator.comparing(c -> c.name.toLowerCase()));
+        out.accept(list.size() + " phone" + (list.size() == 1 ? "" : "s") + " online:");
+        for (Conn c : list) {
+            String where = c.srv != null ? "  on " + c.srv : "";
+            String st = c.status != null ? "  (" + c.status + ")" : "";
+            out.accept(" - " + c.name + where + st + (c.udpAddr != null ? "  [udp]" : ""));
+        }
+    }
+
+    /** everyone who has ever used the relay (or whose name contains the search), newest first, 20 a page */
+    private static void users(RelayServer relay, String search, int page, Consumer<String> out) {
+        String q = search.toLowerCase();
+        java.util.List<java.util.Map.Entry<String, String>> list = new java.util.ArrayList<>();
+        for (var e : relay.store.allNames().entrySet()) if (q.isEmpty() || e.getValue().toLowerCase().contains(q)) list.add(e);
+        list.sort((a, b) -> {
+            boolean ao = relay.online.containsKey(a.getKey()), bo = relay.online.containsKey(b.getKey());
+            if (ao != bo) return ao ? -1 : 1;
+            return Long.compare(relay.store.lastSeenAt(b.getKey()), relay.store.lastSeenAt(a.getKey()));
+        });
+        int pages = Math.max(1, (list.size() + 19) / 20);
+        page = Math.min(page, pages);
+        out.accept(list.size() + (q.isEmpty() ? " people have used the relay" : " match \"" + search + "\"") + (pages > 1 ? "  (page " + page + "/" + pages + ")" : "") + ":");
+        for (int i = (page - 1) * 20; i < Math.min(list.size(), page * 20); i++) {
+            var e = list.get(i);
+            out.accept(" - " + e.getValue() + "  " + seen(relay, e.getKey()));
+        }
+        if (page < pages) out.accept("Next page: /phonerelay users " + (q.isEmpty() ? "" : search + " ") + (page + 1));
+    }
+
+    private static String seen(RelayServer relay, String uuid) {
+        if (relay.online.containsKey(uuid)) return "online now";
+        long t = relay.store.lastSeenAt(uuid);
+        if (t == 0) return "last seen: a while ago";
+        long m = (System.currentTimeMillis() - t) / 60000;
+        if (m < 1) return "last seen just now";
+        if (m < 60) return "last seen " + m + "m ago";
+        if (m < 60 * 48) return "last seen " + (m / 60) + "h ago";
+        return "last seen " + (m / 1440) + "d ago";
+    }
+
+    private static void whois(RelayServer relay, String name, Consumer<String> out) {
+        String uuid = relay.store.uuidByName(name);
+        if (uuid == null) {
+            out.accept("Nobody called " + name + " has used the relay. Try /phonerelay search " + name);
+            return;
+        }
+        Conn c = relay.online.get(uuid);
+        out.accept(relay.store.name(uuid) + "  (" + uuid + ")");
+        out.accept("  " + seen(relay, uuid) + (c != null && c.srv != null ? ", on " + c.srv : "") + (c != null && c.status != null ? ", status: " + c.status : ""));
+        out.accept("  contacts: " + relay.store.contacts(uuid).size());
+        if (relay.gram != null) { int[] g = relay.gram.stats(uuid); out.accept("  Instacraft: " + g[0] + " posts, " + g[1] + " followers, " + g[2] + " following"); }
+        java.util.List<String> roles = relay.roles == null ? java.util.List.of() : relay.roles.list().getOrDefault(uuid, java.util.List.of());
+        if (!roles.isEmpty()) out.accept("  roles: " + String.join(", ", roles));
     }
 
     private static void run2(RelayServer relay, String[] args, Consumer<String> out) {
@@ -78,6 +150,9 @@ public final class Admin {
             out.accept("/phonerelay role add <player> <role>  - a tag next to their name on every phone");
             out.accept("/phonerelay discord <invite link>  - what the Discord app opens");
             out.accept("/phonerelay roles  - everyone's roles");
+            out.accept("/phonerelay online  - who's connected right now");
+            out.accept("/phonerelay users [search] [page]  - everyone who's used the relay");
+            out.accept("/phonerelay whois <player>  - one person: last seen, contacts, posts, roles");
             out.accept("/phonerelay moveto <host:port>  - send every phone to a new relay (moving hosts)");
             out.accept("/phonerelay deletepost <post id>  - remove one Gram post");
             out.accept("/phonerelay clearposts <player>  - remove all of a player's Gram posts");

@@ -30,6 +30,8 @@ public final class Store {
         public Map<String, Long> avatars = new HashMap<>();
         /** phones saying "this person was my contact" after the relay forgot it: uuid -> who they claim */
         public Map<String, Set<String>> claims = new HashMap<>();
+        /** uuid -> when they were last connected (ms) */
+        public Map<String, Long> lastSeen = new HashMap<>();
     }
 
     public static final class Queued {
@@ -63,6 +65,7 @@ public final class Store {
         if (data.queue == null) data.queue = new HashMap<>();
         if (data.avatars == null) data.avatars = new HashMap<>();
         if (data.claims == null) data.claims = new HashMap<>();
+        if (data.lastSeen == null) data.lastSeen = new HashMap<>();
         int links = 0;
         for (Set<String> c : data.contacts.values()) links += c.size();
         System.out.println("[relay] loaded " + data.names.size() + " players and " + links / 2 + " contact pairs from " + file.toAbsolutePath());
@@ -117,7 +120,13 @@ public final class Store {
 
     public synchronized void seen(String uuid, String name) {
         if (!name.equals(data.names.get(uuid))) { data.names.put(uuid, name); touch(); }
+        lastSeen(uuid);
     }
+
+    public synchronized void lastSeen(String uuid) { data.lastSeen.put(uuid, System.currentTimeMillis()); touch(); }
+
+    /** when they were last on (0 = before this was recorded) */
+    public synchronized long lastSeenAt(String uuid) { return data.lastSeen.getOrDefault(uuid, 0L); }
 
     public synchronized String name(String uuid) { return data.names.getOrDefault(uuid, "?"); }
 

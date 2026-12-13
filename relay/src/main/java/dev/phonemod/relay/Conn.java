@@ -143,6 +143,7 @@ final class Conn {
             }
 
             this.relay.broadcastPresence(this.uuid);
+            this.relay.store.lastSeen(this.uuid);
             System.out.println("[relay] " + this.name + " disconnected");
          }
       }

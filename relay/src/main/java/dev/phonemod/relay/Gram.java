@@ -459,6 +459,14 @@ public final class Gram {
         c.send(o, null);
     }
 
+    /** for /phonerelay whois: posts, followers, following */
+    public synchronized int[] stats(String who) {
+        int posts = 0, followers = 0;
+        for (Post p : data.posts.values()) if (p.by.equals(who) && !p.story) posts++;
+        for (var e : data.following.entrySet()) if (e.getValue().contains(who)) followers++;
+        return new int[]{posts, followers, data.following.getOrDefault(who, Set.of()).size()};
+    }
+
     private static Comment findComment(Post p, String id) {
         if (id == null) return null;
         for (Comment cm : p.comments) if (id.equals(cm.id)) return cm;

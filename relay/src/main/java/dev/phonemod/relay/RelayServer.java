@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.16.0";
+    public static final String VERSION = "1.17.0";
 
     public static final int PROTOCOL = 1;
 
@@ -30,6 +30,7 @@ public final class RelayServer {
     public final Store store;
     final Map<String, Conn> online = new ConcurrentHashMap<>();
     public Gram gram;
+    final Backup backup;
     Snaps snaps;
     public Media media;
     /** callId -> call */
@@ -90,11 +91,23 @@ public final class RelayServer {
         try (InputStream in = Files.newInputStream(cfg)) { config.load(in); }
         onlineMode = Boolean.parseBoolean(config.getProperty("online-mode", "true").trim());
         maxImageBytes = Integer.parseInt(config.getProperty("max-image-kb", "1024").trim()) * 1024;
+        // a copy of everything next to the plugin folder, put back if relay-data ever goes missing
+        backup = new Backup(base);
+        backup.restoreIfNeeded();
         Files.createDirectories(base.resolve("relay-data"));
         store = new Store(base.resolve("relay-data").resolve("data.json"));
         media = new Media(this, base.resolve("relay-data"));
         gram = new Gram(this, base.resolve("relay-data"));
         snaps = new Snaps(this, base.resolve("relay-data"));
+        Thread saver = new Thread(() -> {
+            while (!stopping) {
+                try { Thread.sleep(5 * 60_000L); } catch (InterruptedException e) { return; }
+                if (gram != null) gram.save();
+                backup.sync();
+            }
+        }, "relay-backup");
+        saver.setDaemon(true);
+        saver.start();
     }
 
     public int port() { return Integer.parseInt(config.getProperty("port", "25590").trim()); }
@@ -107,6 +120,7 @@ public final class RelayServer {
         for (Conn c : online.values()) c.close();
         store.close();
         if (gram != null) gram.save();
+        backup.sync();
     }
 
     public void run() throws IOException {

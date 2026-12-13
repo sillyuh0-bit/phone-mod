@@ -79,7 +79,14 @@ public final class Snaps {
                 Data d = GSON.fromJson(Files.readString(file), Data.class);
                 if (d != null) data = d;
             }
-        } catch (Exception e) { System.err.println("[relay] snaps.json unreadable: " + e); }
+        } catch (Exception e) {
+            System.err.println("[relay] snaps.json unreadable: " + e);
+            try { Files.copy(file, file.resolveSibling("snaps.json.broken-" + System.currentTimeMillis())); } catch (Exception ignored) {}
+            try {
+                Data d = GSON.fromJson(Files.readString(relay.backup.file("relay-data/snaps.json")), Data.class);
+                if (d != null) data = d;
+            } catch (Exception ignored) {}
+        }
         if (data.inbox == null) data.inbox = new HashMap<>();
         if (data.sent == null) data.sent = new HashMap<>();
         if (data.stories == null) data.stories = new HashMap<>();

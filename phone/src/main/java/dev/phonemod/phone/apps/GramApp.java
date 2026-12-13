@@ -103,7 +103,13 @@ public final class GramApp extends BaseApp {
 
     public GramApp() {
         super("gram", "Instacraft");
-        comment.onSubmit = t -> { if (opened != null && !t.isBlank()) { GramClient.comment(opened, t); comment.text = ""; } };
+        comment.onSubmit = t -> {
+            if (opened != null && !t.isBlank()) {
+                GramClient.comment(opened, t, replyingTo == null ? null : replyingTo.id);
+                comment.text = "";
+                replyingTo = null;
+            }
+        };
         searchField.onSubmit = GramClient::search;
         dmInput.onSubmit = t -> { if (dmWith != null && !t.isBlank()) { Net.sendText(dmWith, t.trim()); dmInput.text = ""; Sounds.play(Sounds.SEND); } };
         hlTitle.onSubmit = t -> addToHighlight(t);
@@ -146,7 +152,7 @@ public final class GramApp extends BaseApp {
             case CAPTION -> { view = View.PICK; return true; }
             case EDIT -> { view = View.PROFILE; return true; }
             case PICK, SEARCH, REELS -> { tab(View.FEED); return true; }
-            case POST -> { view = profileOf != null ? View.PROFILE : View.FEED; opened = null; return true; }
+            case POST -> { view = profileOf != null ? View.PROFILE : View.FEED; opened = null; replyingTo = null; return true; }
             case PROFILE -> { view = View.FEED; profileOf = null; return true; }
             default -> { return false; }
         }
@@ -679,14 +685,15 @@ public final class GramApp extends BaseApp {
         else if (p.all.isEmpty()) {
             g.center("No comments yet", G.W / 2f, y + 4, Theme.text(), 0.65f);
             g.center("Start the conversation.", G.W / 2f, y + 15, Theme.sub(), 0.5f);
-        } else for (String[] c : p.all) {
-            List<String> lines = g.wrap(c[1], G.W - 44, 0.55f);
-            if (visible(y, 12 + lines.size() * 9)) {
-                face(g, c[2], c[0], 9, y, 15);
-                bold(g, c[0], 30, y, Theme.text(), 0.55f);
-                for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), 30, y + 9 + i * 9, Theme.text(), 0.55f);
+        } else {
+            // top comments in order, each with its replies tucked under it
+            List<GramClient.Comment> ordered = new ArrayList<>();
+            for (GramClient.Comment c : p.all) if (c.replyTo == null) {
+                ordered.add(c);
+                for (GramClient.Comment r : p.all) if (c.id != null && c.id.equals(r.replyTo)) ordered.add(r);
             }
-            y += 14 + lines.size() * 9;
+            for (GramClient.Comment c : p.all) if (c.replyTo != null && !ordered.contains(c)) ordered.add(c);
+            for (GramClient.Comment c : ordered) y = drawComment(g, p, c, y);
         }
         contentHeight = y + (int) scroll - top + 10;
         g.unclip();
@@ -697,10 +704,58 @@ public final class GramApp extends BaseApp {
         int by = G.H - TAB;
         g.fill(0, by, G.W, TAB, Theme.bg());
         g.hline(0, by, G.W, Theme.line());
+        if (replyingTo != null) {
+            // replying: who to, and an x to stop
+            g.fill(0, by - 14, G.W, 14, Theme.field());
+            g.text("Replying to " + replyingTo.name, 10, by - 11, Theme.sub(), 0.5f);
+            g.right("×", G.W - 10, by - 13, Theme.sub(), 0.9f);
+            hit(G.W - 24, by - 14, 24, 14, () -> { replyingTo = null; comment.text = ""; });
+        }
         face(g, me(), "", 8, by + 7, 15);
         comment.render(g, 28, by + 5, G.W - 66, 18, 0.62f);
         g.right("Post", G.W - 10, by + 10, comment.text.isBlank() ? 0x880095F6 : BLUE, 0.65f);
         hit(G.W - 36, by, 36, TAB - 14, () -> comment.onSubmit.accept(comment.text.trim()));
+    }
+
+    private GramClient.Comment replyingTo;
+
+    /** one comment: face, name and time, text, then Reply and likes; a heart on the right */
+    private int drawComment(G g, Post p, GramClient.Comment c, int y) {
+        boolean reply = c.replyTo != null;
+        int x = reply ? 30 : 9, fs = reply ? 12 : 15, tx = x + fs + 6;
+        List<String> lines = g.wrap(c.text == null ? "" : c.text, G.W - tx - 26, 0.55f);
+        int h = 21 + lines.size() * 9;
+        if (visible(y, h)) {
+            face(g, c.by, c.name, x, y, fs);
+            bold(g, c.name == null ? "" : c.name, tx, y, Theme.text(), 0.55f);
+            if (c.ts > 0) g.text(shortAgo(c.ts), tx + 4 + g.width(c.name == null ? "" : c.name, 0.55f, false), y, Theme.sub(), 0.5f);
+            for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), tx, y + 9 + i * 9, Theme.text(), 0.55f);
+            int ly = y + 10 + lines.size() * 9;
+            float rx = tx;
+            if (c.likes > 0) {
+                String lk = c.likes + (c.likes == 1 ? " like" : " likes");
+                g.text(lk, rx, ly, Theme.sub(), 0.45f);
+                rx += g.width(lk, 0.45f, false) + 8;
+            }
+            g.text("Reply", rx, ly, Theme.sub(), 0.45f);
+            final GramClient.Comment fc = c;
+            hit(Math.round(rx) - 2, Math.max(ly - 3, viewTop), 26, 11, () -> {
+                replyingTo = fc;
+                comment.text = "@" + fc.name + " ";
+                comment.focused = true;
+            });
+            // the heart (pops when you like it)
+            String key = "c:" + c.id;
+            float hs = 9 * likeScale(key);
+            g.image(Ids.of(c.liked ? "textures/ui/heart.png" : "textures/ui/heart_line.png"), G.W - 15 - hs / 2, y + 8 - hs / 2, hs, hs, 64, 64, c.liked ? RED : Theme.sub());
+            hit(G.W - 26, Math.max(y, viewTop), 24, 18, () -> {
+                if (fc.id == null) return;
+                GramClient.likeComment(p, fc, !fc.liked);
+                if (fc.liked) likePop.put(key, System.currentTimeMillis());
+                Sounds.play(Sounds.TAP, fc.liked ? 1.4f : 1.1f, 0.3f);
+            });
+        }
+        return y + h + 4;
     }
 
     // ---- profiles
@@ -1396,6 +1451,8 @@ public final class GramApp extends BaseApp {
                 case "like" -> " liked your post.";
                 case "comment" -> " commented: " + (a.text() == null ? "" : a.text());
                 case "share" -> " shared your post.";
+                case "reply" -> " replied: " + (a.text() == null ? "" : a.text());
+                case "clike" -> " liked your comment: " + (a.text() == null ? "" : a.text());
                 default -> " started following you.";
             };
             List<String> lines = g.wrap(a.name() + verb + "  " + shortAgo(a.ts()), G.W - 100, 0.55f);

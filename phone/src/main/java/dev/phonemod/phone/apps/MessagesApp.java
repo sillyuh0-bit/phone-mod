@@ -21,7 +21,7 @@ import java.util.UUID;
 public final class MessagesApp extends BaseApp {
     public static MessagesApp INSTANCE;
 
-    private enum View { LIST, THREAD, NEW, PICKER, IMAGE }
+    private enum View { LIST, THREAD, NEW, PICKER, IMAGE, GROUP }
 
     private View view = View.LIST;
     private String thread;
@@ -76,6 +76,9 @@ public final class MessagesApp extends BaseApp {
         return 1 + c3 * u * u * u + c1 * u * u;
     }
 
+    /** test hook: a group's info page */
+    public void testGroupInfo(String id) { thread = id; view = View.GROUP; adding = false; }
+
     public void openThread(String uuid) {
         thread = uuid;
         view = View.THREAD;
@@ -128,6 +131,7 @@ public final class MessagesApp extends BaseApp {
         switch (view) {
             case THREAD, NEW -> { view = View.LIST; scroll = scrollTarget = 0; return true; }
             case PICKER, IMAGE -> { view = View.THREAD; return true; }
+            case GROUP -> { if (adding) { adding = false; toAdd.clear(); } else view = View.THREAD; return true; }
             default -> { return false; }
         }
     }
@@ -170,7 +174,90 @@ public final class MessagesApp extends BaseApp {
             case THREAD -> drawThread(g, mx, my);
             case PICKER -> { drawThread(g, mx, my); drawPicker(g); }
             case IMAGE -> drawImage(g);
+            case GROUP -> drawGroup(g);
         }
+    }
+
+    // ---------- a group chat's info: who's in it, and adding people ----------
+    private boolean adding;
+    private final java.util.Set<String> toAdd = new java.util.LinkedHashSet<>();
+
+    private void drawGroup(G g) {
+        PhoneData.Thread t = PhoneData.get().thread(thread, null);
+        int top = App.STATUS + 26;
+        viewTop = top;
+        viewBottom = G.H - 14;
+        int y = top + 8 - (int) scroll;
+        g.clip(0, top, G.W, viewBottom - top);
+        String me = Net.me();
+        if (!adding) {
+            avatar(g, t, G.W / 2 - 24, y, 48);
+            g.center(g.ellipsize(t.name == null ? "Group" : t.name, G.W - 30, 0.8f), G.W / 2f, y + 54, Theme.text(), 0.8f);
+            g.center((t.members.size() + 1) + " people", G.W / 2f, y + 66, Theme.sub(), 0.5f);
+            y += 80;
+            g.round(10, y, G.W - 20, 26, 10, Theme.card());
+            g.circle(26, y + 13, 8, Theme.BLUE);
+            g.center("+", 26, y + 7, 0xFFFFFFFF, 0.8f);
+            g.text("Add People", 40, y + 9, Theme.BLUE, 0.7f);
+            hit(10, Math.max(y, top), G.W - 20, 26, () -> { adding = true; toAdd.clear(); scroll = scrollTarget = 0; });
+            y += 34;
+            List<String> everyone = new java.util.ArrayList<>();
+            everyone.add(me);
+            everyone.addAll(t.members);
+            int h = everyone.size() * 28;
+            g.round(10, y, G.W - 20, h, 10, Theme.card());
+            for (int i = 0; i < everyone.size(); i++) {
+                String u = everyone.get(i);
+                int ry = y + i * 28;
+                String n = u.equals(me) ? "You" : PhoneData.get().nameOf(u);
+                if (n == null || n.equals("Unknown")) n = Net.memberNames.getOrDefault(u, "Someone");
+                try { g.face(java.util.UUID.fromString(u), n, 18, ry + 5, 18); } catch (Exception ignored) {}
+                g.text(g.ellipsize(n, G.W - 70, 0.65f), 44, ry + 10, Theme.text(), 0.65f);
+                if (i > 0) g.hline(44, ry, G.W - 54, Theme.line());
+            }
+            y += h + 10;
+        } else {
+            // pick contacts who aren't in it yet
+            g.text("Add to " + g.ellipsize(t.name == null ? "the group" : t.name, G.W - 80, 0.6f), 12, y, Theme.sub(), 0.6f);
+            y += 14;
+            int n = 0;
+            for (PhoneData.Person p : PhoneData.get().contacts.values()) {
+                if (t.members.contains(p.uuid) || p.uuid.equals(me)) continue;
+                n++;
+                boolean on = toAdd.contains(p.uuid);
+                g.face(p.id(), p.name, 14, y + 5, 20);
+                g.text(g.ellipsize(p.name, G.W - 80, 0.7f), 42, y + 11, Theme.text(), 0.7f);
+                g.circle(G.W - 22, y + 15, 7, on ? Theme.BLUE : Theme.line());
+                if (!on) g.circle(G.W - 22, y + 15, 6, Theme.bg());
+                final String u = p.uuid;
+                hit(0, Math.max(y, top), G.W, 30, () -> { if (!toAdd.remove(u)) toAdd.add(u); });
+                y += 30;
+            }
+            if (n == 0) g.center("Everyone in your contacts is already here.", G.W / 2f, y + 10, Theme.sub(), 0.55f);
+        }
+        contentHeight = y + (int) scroll - top + 10;
+        g.unclip();
+        g.fill(0, 0, G.W, top, Theme.bg());
+        backButton(g, adding ? "Cancel" : "", App.STATUS + 6, () -> back());
+        g.center(adding ? "Add People" : "Group Info", G.W / 2f, App.STATUS + 8, Theme.text(), 0.7f);
+        if (adding) {
+            g.right("Add", G.W - 10, App.STATUS + 8, toAdd.isEmpty() ? Theme.sub() : Theme.BLUE, 0.7f);
+            hit(G.W - 40, App.STATUS, 40, 24, () -> addPeople(t));
+        }
+        g.hline(0, top, G.W, Theme.line());
+    }
+
+    private void addPeople(PhoneData.Thread t) {
+        if (toAdd.isEmpty()) return;
+        List<String> names = new java.util.ArrayList<>();
+        for (String u : toAdd) { if (!t.members.contains(u)) t.members.add(u); names.add(PhoneData.get().nameOf(u)); }
+        PhoneData.get().save();
+        // tells everyone (the new people too): the message carries the new member list
+        Net.sendText(thread, "added " + String.join(", ", names) + " to the group");
+        toAdd.clear();
+        adding = false;
+        view = View.THREAD;
+        scrollToEndNext = true;
     }
 
     // ---------- conversation list ----------
@@ -672,7 +759,11 @@ public final class MessagesApp extends BaseApp {
         g.center(g.ellipsize(name, 100, 0.6f) + " >", G.W / 2f, App.STATUS + 23, Theme.text(), 0.6f);
         if (person != null && person.status != null && person.online)
             g.center(g.ellipsize(person.status, 120, 0.45f), G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
-        if (t.group()) g.center((t.members.size() + 1) + " people", G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
+        if (t.group()) {
+            g.center((t.members.size() + 1) + " people", G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
+            // the group's picture and name open its info (members, Add People)
+            hit(G.W / 2 - 50, App.STATUS, 100, 36, () -> { view = View.GROUP; adding = false; scroll = scrollTarget = 0; });
+        }
         if (!t.group()) {
         // call + facetime buttons
         g.image(dev.phonemod.phone.Ids.of("textures/ui/facetime_blue.png"), G.W - 42, App.STATUS + 6, 14, 14, 64, 64);

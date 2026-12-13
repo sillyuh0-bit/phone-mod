@@ -25,7 +25,15 @@ public final class GramClient {
         /** how many photos (swipe through them when more than one) */
         public int pics = 1;
         public List<String[]> last = new ArrayList<>();     // name, text
-        public List<String[]> all;                          // name, text, by (when opened)
+        public List<Comment> all;                           // every comment (when opened)
+    }
+
+    /** a comment: likes, and the comment it replies to (null for a top one) */
+    public static final class Comment {
+        public String id, name, text, by, replyTo;
+        public long ts;
+        public int likes;
+        public boolean liked;
     }
 
     public static final class Profile {
@@ -136,8 +144,18 @@ public final class GramClient {
         JsonObject o = RelayClient.msg("g_like"); o.addProperty("id", p.id); o.addProperty("on", on); send(o, null);
     }
 
-    public static void comment(Post p, String text) {
-        JsonObject o = RelayClient.msg("g_comment"); o.addProperty("id", p.id); o.addProperty("text", text); send(o, null);
+    public static void comment(Post p, String text) { comment(p, text, null); }
+
+    /** a comment, or a reply to one (replyTo = that comment's id) */
+    public static void comment(Post p, String text, String replyTo) {
+        JsonObject o = RelayClient.msg("g_comment"); o.addProperty("id", p.id); o.addProperty("text", text);
+        if (replyTo != null) o.addProperty("reply", replyTo);
+        send(o, null);
+    }
+
+    public static void likeComment(Post p, Comment c, boolean on) {
+        if (c.liked != on) { c.liked = on; c.likes += on ? 1 : -1; }
+        JsonObject o = RelayClient.msg("g_clike"); o.addProperty("id", p.id); o.addProperty("cid", c.id); o.addProperty("on", on); send(o, null);
     }
 
     public static void open(Post p) {
@@ -302,7 +320,16 @@ public final class GramClient {
                     p.all = new ArrayList<>();
                     for (JsonElement e : o.getAsJsonArray("allComments")) {
                         JsonObject c = e.getAsJsonObject();
-                        p.all.add(new String[]{str(c, "name"), str(c, "text"), str(c, "by")});
+                        Comment cm = new Comment();
+                        cm.id = str(c, "id");
+                        cm.name = str(c, "name");
+                        cm.text = str(c, "text");
+                        cm.by = str(c, "by");
+                        cm.replyTo = str(c, "replyTo");
+                        cm.ts = c.has("ts") ? c.get("ts").getAsLong() : 0;
+                        cm.likes = c.has("likes") ? c.get("likes").getAsInt() : 0;
+                        cm.liked = c.has("liked") && c.get("liked").getAsBoolean();
+                        p.all.add(cm);
                     }
                 }
                 // update the copies in the lists too
@@ -350,6 +377,8 @@ public final class GramClient {
                     case "like" -> name + " liked your post.";
                     case "comment" -> name + " commented on your post.";
                     case "share" -> name + " shared your post.";
+                    case "reply" -> name + " replied to your comment.";
+                    case "clike" -> name + " liked your comment.";
                     default -> name + " started following you.";
                 };
                 UUID u = null;

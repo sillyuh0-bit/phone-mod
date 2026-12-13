@@ -1,5 +1,5 @@
 name: PhoneRelay
-version: '1.16.0'
+version: '1.17.0'
 author: noxcoded
 main: dev.phonemod.relay.plugin.RelayPlugin
 api-version: '1.21'

@@ -35,6 +35,9 @@ public final class Gram {
     public static final class Comment {
         public String by, name, text;
         public long ts;
+        /** its own id (for likes and replies), the comment it answers, and who liked it */
+        public String id, replyTo;
+        public Set<String> likes = new HashSet<>();
     }
 
     /** something that happened to you: a like, comment, follow or share */
@@ -81,14 +84,29 @@ public final class Gram {
                 Data d = GSON.fromJson(Files.readString(file), Data.class);
                 if (d != null) data = d;
             }
-        } catch (Exception e) { System.err.println("[relay] gram.json unreadable: " + e); }
+        } catch (Exception e) {
+            // never start over silently: keep the bad file, and take the backup's copy instead
+            System.err.println("[relay] gram.json unreadable: " + e);
+            try { Files.copy(file, file.resolveSibling("gram.json.broken-" + System.currentTimeMillis())); } catch (Exception ignored) {}
+            try {
+                Data d = GSON.fromJson(Files.readString(relay.backup.file("relay-data/gram.json")), Data.class);
+                if (d != null) { data = d; System.out.println("[relay] gram: loaded the backup copy instead"); }
+            } catch (Exception ignored) {}
+        }
         if (data.posts == null) data.posts = new LinkedHashMap<>();
         if (data.following == null) data.following = new HashMap<>();
         if (data.banned == null) data.banned = new HashSet<>();
         if (data.activity == null) data.activity = new HashMap<>();
         if (data.bios == null) data.bios = new HashMap<>();
         if (data.highlights == null) data.highlights = new HashMap<>();
-        for (Post p : data.posts.values()) if (p.pics < 1) p.pics = 1;
+        for (Post p : data.posts.values()) {
+            if (p.pics < 1) p.pics = 1;
+            if (p.comments == null) p.comments = new ArrayList<>();
+            for (Comment cm : p.comments) {
+                if (cm.id == null) cm.id = UUID.randomUUID().toString();
+                if (cm.likes == null) cm.likes = new HashSet<>();
+            }
+        }
     }
 
     public synchronized void save() {
@@ -157,11 +175,27 @@ public final class Gram {
                 if (data.banned.contains(me)) { c.error("You can't comment on Gram."); return; }
                 Comment cm = new Comment();
                 cm.by = me; cm.name = c.name; cm.text = text.length() > 300 ? text.substring(0, 300) : text; cm.ts = System.currentTimeMillis();
+                cm.id = UUID.randomUUID().toString();
+                // a reply: always hangs under the first comment of its thread
+                Comment parent = findComment(p, f.str("reply"));
+                if (parent != null) cm.replyTo = parent.replyTo != null ? parent.replyTo : parent.id;
                 p.comments.add(cm);
                 while (p.comments.size() > 200) p.comments.remove(0);
                 dirty = true;
                 sendPost(c, p);
                 if (!p.by.equals(me)) note(p.by, "comment", c, p);
+                if (parent != null && !parent.by.equals(me)) note(parent.by, "reply", c, p);
+            }
+            case "g_clike" -> {
+                Post p = data.posts.get(String.valueOf(f.str("id")));
+                if (p == null) return;
+                Comment cm = findComment(p, f.str("cid"));
+                if (cm == null) return;
+                boolean on = !f.json().has("on") || f.json().get("on").getAsBoolean();
+                boolean changed = on ? cm.likes.add(me) : cm.likes.remove(me);
+                dirty = true;
+                sendPost(c, p);
+                if (on && changed && !cm.by.equals(me)) note(cm.by, "clike", c, p, cm.text);
             }
             case "g_post_get" -> {
                 Post p = data.posts.get(String.valueOf(f.str("id")));
@@ -414,6 +448,12 @@ public final class Gram {
         c.send(o, null);
     }
 
+    private static Comment findComment(Post p, String id) {
+        if (id == null) return null;
+        for (Comment cm : p.comments) if (id.equals(cm.id)) return cm;
+        return null;
+    }
+
     private void sendPost(Conn c, Post p) {
         JsonObject o = Conn.msg("g_post");
         JsonObject m = meta(p, c.uuid);
@@ -424,6 +464,10 @@ public final class Gram {
             j.addProperty("name", cm.name);
             j.addProperty("text", cm.text);
             j.addProperty("ts", cm.ts);
+            j.addProperty("id", cm.id);
+            if (cm.replyTo != null) j.addProperty("replyTo", cm.replyTo);
+            j.addProperty("likes", cm.likes.size());
+            j.addProperty("liked", cm.likes.contains(c.uuid));
             cs.add(j);
         }
         m.add("allComments", cs);
@@ -457,17 +501,20 @@ public final class Gram {
     }
 
     /** tells someone (if they're online) about a like / comment / follow */
-    private void note(String to, String kind, Conn from, Post p) {
+    private void note(String to, String kind, Conn from, Post p) { note(to, kind, from, p, null); }
+
+    private void note(String to, String kind, Conn from, Post p, String about) {
         Act a = new Act();
         a.kind = kind;
         a.from = from.uuid;
         a.name = from.name;
         a.id = p == null ? null : p.id;
         a.ts = System.currentTimeMillis();
-        if (kind.equals("comment") && p != null && !p.comments.isEmpty()) a.text = p.comments.get(p.comments.size() - 1).text;
+        if ((kind.equals("comment") || kind.equals("reply")) && p != null && !p.comments.isEmpty()) a.text = p.comments.get(p.comments.size() - 1).text;
+        if (about != null) a.text = about;
         List<Act> acts = data.activity.computeIfAbsent(to, k -> new ArrayList<>());
         // a like taken back and given again doesn't pile up
-        acts.removeIf(x -> x.kind.equals(kind) && x.from.equals(a.from) && Objects.equals(x.id, a.id) && !kind.equals("comment"));
+        acts.removeIf(x -> x.kind.equals(kind) && x.from.equals(a.from) && Objects.equals(x.id, a.id) && Objects.equals(x.text, a.text) && !kind.equals("comment") && !kind.equals("reply"));
         acts.add(a);
         while (acts.size() > 100) acts.remove(0);
         dirty = true;

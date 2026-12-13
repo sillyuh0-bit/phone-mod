@@ -209,7 +209,7 @@ public final class Video {
             long gap = (long) (1000 / step[2]) - 4;
             // the frames this frame rate keeps
             List<Integer> keep = new ArrayList<>();
-            long lastT = Long.MIN_VALUE;
+            long lastT = -1_000_000L;
             for (int i = 0; i < c.t().length; i++) if (c.t()[i] - lastT >= gap) { keep.add(i); lastT = c.t()[i]; }
             // guess from a few frames before doing them all
             int probe = Math.min(keep.size(), 6);

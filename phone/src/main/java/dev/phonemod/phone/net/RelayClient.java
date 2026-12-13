@@ -83,7 +83,8 @@ public final class RelayClient {
         } else if (t.equals("pscreen")) {
             bulk.removeIf(o -> "pscreen".equals(o.json().has("t") ? o.json().get("t").getAsString() : ""));
             bulk.offer(new Out(json, data));
-        } else if (data != null && data.length > 16 * 1024) {
+        } else if (t.equals("up") || (data != null && data.length > 16 * 1024)) {
+            // every piece of an upload in one queue: a small last piece jumping ahead broke longer videos
             bulk.offer(new Out(json, data));
         } else {
             urgent.offer(new Out(json, data));

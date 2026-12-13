@@ -340,11 +340,11 @@ public final class AutoTest {
         // ---- clearing notifications ----
         step(null, mc -> { Phone.get().lock(); Phone.get().notify("Bob", "first one", null, "messages", null);
             Phone.get().notify("Alice", "second one", null, "messages", null); Phone.get().notify("Settings", "third one", null, "settings", null); }, null, 30, 0);
-        step("134_lock_notifs", mc -> log("notifications: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 10, 0);
-        step(null, mc -> ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).testSwipeFirst(), null, 8, 0);
-        step("135_notif_swiped", mc -> log("after swipe: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 20, 0);
-        step(null, mc -> ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).testClearAll(), null, 25, 0);
-        step("136_notif_cleared", mc -> log("after clear all: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 10, 0);
+        step("134_lock_notifs", mc -> log("notifications: " + Phone.get().lock.notificationCount()), null, 10, 0);
+        step(null, mc -> Phone.get().lock.testSwipeFirst(), null, 8, 0);
+        step("135_notif_swiped", mc -> log("after swipe: " + Phone.get().lock.notificationCount()), null, 20, 0);
+        step(null, mc -> Phone.get().lock.testClearAll(), null, 25, 0);
+        step("136_notif_cleared", mc -> log("after clear all: " + Phone.get().lock.notificationCount()), null, 10, 0);
         step(null, mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 10, 0);
         // ---- trimming and sending videos ----
         step(null, mc -> { Phone.get().open("photos"); ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(); }, null, 30, 0);

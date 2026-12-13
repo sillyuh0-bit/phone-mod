@@ -185,7 +185,7 @@ public final class G {
         var pose = g.pose();
         pose.pushMatrix();
         pose.translate(cx, 0);
-        g.drawString(font, c, 0, 0, argb, false);
+        g.text(font, c, 0, 0, argb, false);
         pose.popMatrix();
         return font.width(c);
     }
@@ -218,7 +218,7 @@ public final class G {
         pose.pushMatrix();
         pose.translate(cx - w / 2f, y);
         pose.scale(size, size);
-        g.drawString(this.font, c, 0, 0, argb, false);
+        g.text(this.font, c, 0, 0, argb, false);
         pose.popMatrix();
     }
 

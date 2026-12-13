@@ -12,4 +12,6 @@ public interface CameraAccessor {
     @Invoker("setRotation") void phone$setRotation(float yRot, float xRot);
     @Accessor("detached") boolean phone$detached();
     @Accessor("detached") void phone$setDetached(boolean detached);
+    @Accessor("fov") float phone$fov();
+    @Accessor("fov") void phone$setFov(float fov);
 }

@@ -1,5 +1,0 @@
-code:net.minecraft.client.renderer.GameRenderer
-net.minecraft.client.renderer.state.WindowRenderState
-net.minecraft.client.renderer.state.GameRenderState
-priv:net.minecraft.client.renderer.state.level.CameraRenderState
-net.minecraft.client.renderer.fog.FogRenderer

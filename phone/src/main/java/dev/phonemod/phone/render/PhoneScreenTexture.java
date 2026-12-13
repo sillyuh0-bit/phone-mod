@@ -110,17 +110,26 @@ public final class PhoneScreenTexture extends AbstractTexture {
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
             enc.clearColorAndDepthTextures(target.getColorTexture(), 0xFF000000, target.getDepthTexture(), 1.0);
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
-            GuiRenderState state = acc.phone$guiRenderState();
+            GuiRenderState state = PhoneGui.state();
             state.reset();
             GuiGraphicsExtractor gg = new GuiGraphicsExtractor(mc, state, -1, -1);
             float pt = delta.getGameTimeDeltaPartialTick(false);
             PhoneRenderer.renderScreen(gg, k, PhoneHand.mouseX, PhoneHand.mouseY, pt, false);
             passTarget = target;
             passScale = p;
+            // the GUI renderer sizes its picture from the window: make it the phone's target for this draw
+            var win = gameRenderer.getGameRenderState().windowRenderState;
+            int ow = win.width, oh = win.height, os = win.guiScale;
+            win.width = target.width;
+            win.height = target.height;
+            win.guiScale = p;
             try {
-                acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+                PhoneGui.renderer(gameRenderer).render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             } finally {
                 passTarget = null;
+                win.width = ow;
+                win.height = oh;
+                win.guiScale = os;
             }
             state.reset();
 

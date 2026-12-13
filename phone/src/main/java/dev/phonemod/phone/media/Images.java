@@ -92,9 +92,9 @@ public final class Images {
     }
 
     private static final int CACHE_SIZE = 48;
-    private static final Map<String, Entry> CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+    private static final Map<String, Entry> CACHE = new LinkedHashMap<String, Images.Entry>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Entry> e) {
+        protected boolean removeEldestEntry(Map.Entry<String, Images.Entry> e) {
             if (size() > CACHE_SIZE) { e.getValue().tex.release(); return true; }
             return false;
         }

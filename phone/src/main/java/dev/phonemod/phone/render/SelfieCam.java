@@ -64,9 +64,14 @@ public final class SelfieCam {
         long gap = GAP[dev.phonemod.phone.data.Settings.get().camQ()];
         if (now - lastBack < gap) return true;
         lastBack = now;
+        Camera cam = gr.getMainCamera();
+        CameraAccessor acc = (CameraAccessor) cam;
+        float oldFov = acc.phone$fov();
         try {
             passFov = fov;
             pass = true;
+            acc.phone$setFov(fov);
+            reextract(gr, delta);
             gr.renderLevel(delta);
         } catch (Throwable e) {
             failed = true;
@@ -74,12 +79,26 @@ public final class SelfieCam {
             return false;
         } finally {
             pass = false;
+            acc.phone$setFov(oldFov);
+            try { reextract(gr, delta); } catch (Throwable ignored) {}
         }
         RenderTarget main = mc.getMainRenderTarget();
         CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();
         enc.copyTextureToTexture(main.getColorTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, pw, ph);
         enc.clearColorAndDepthTextures(main.getColorTexture(), 0, main.getDepthTexture(), 1.0);
         return true;
+    }
+
+    /**
+     * Since 26.1 the world is drawn from a "render state" gathered before the frame. After moving the
+     * camera, gather the camera's and the world's part again so the extra picture is really from there.
+     */
+    private static void reextract(GameRenderer gr, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        Camera cam = gr.getMainCamera();
+        float pt = delta.getGameTimeDeltaPartialTick(false);
+        ((dev.phonemod.phone.mixin.GameRendererAccessor) gr).phone$extractCamera(delta, pt, cam.getCameraEntityPartialTicks(delta));
+        mc.levelRenderer.extractLevel(delta, cam, pt);
     }
 
     /** the real camera can't be used with a shader pack (it draws the world once per frame) */
@@ -100,6 +119,7 @@ public final class SelfieCam {
         Vec3 oldPos = cam.position();
         float oldY = cam.yRot(), oldX = cam.xRot();
         boolean oldDetached = acc.phone$detached();
+        float oldFov = acc.phone$fov();
         float pt = delta.getGameTimeDeltaPartialTick(false);
         try {
             Vec3 eye = player.getEyePosition(pt);
@@ -140,6 +160,8 @@ public final class SelfieCam {
             // FaceTime always uses the wide (.7x) front lens, like the iPhone
             passFov = SelfieView.call && !SelfieView.camera ? 110f : FOV;
             pass = true;
+            acc.phone$setFov(passFov);
+            reextract(gr, delta);
             gr.renderLevel(delta);
         } catch (Throwable e) {
             failed = true;
@@ -150,6 +172,8 @@ public final class SelfieCam {
             acc.phone$setPosition(oldPos);
             acc.phone$setRotation(oldY, oldX);
             acc.phone$setDetached(oldDetached);
+            acc.phone$setFov(oldFov);
+            try { reextract(gr, delta); } catch (Throwable ignored) {}
         }
 
         RenderTarget main = mc.getMainRenderTarget();

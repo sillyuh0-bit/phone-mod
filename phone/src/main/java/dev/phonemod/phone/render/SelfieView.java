@@ -95,7 +95,7 @@ public final class SelfieView {
             if (p != null) { pendingBg = null; background.set(p.argb(), p.w(), p.h()); }
 
             GameRendererAccessor acc = (GameRendererAccessor) gameRenderer;
-            GuiRenderState state = acc.phone$guiRenderState();
+            GuiRenderState state = PhoneGui.state();
             state.reset();
             GuiGraphicsExtractor gg = new GuiGraphicsExtractor(mc, state, -1, -1);
             if (background.ready()) {
@@ -136,10 +136,10 @@ public final class SelfieView {
             float eye = player.getEyeHeight() / Math.max(0.01f, player.getScale());
             Vector3f translate = new Vector3f(side * TX, eye - 0.12f, 0);
             Quaternionf look = new Quaternionf().rotateX((float) Math.toRadians(TILT + bob));
-            gg.submitEntityRenderState(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI).mul(look), look,
+            gg.entity(rs, scale, translate, new Quaternionf().rotateZ((float) Math.PI).mul(look), look,
                 0, 0, bw, bh);
 
-            acc.phone$guiRenderer().render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
+            PhoneGui.renderer(gameRenderer).render(acc.phone$fogRenderer().getBuffer(FogRenderer.FogMode.NONE));
             state.reset();
 
             CommandEncoder enc = RenderSystem.getDevice().createCommandEncoder();

@@ -1,4 +1,0 @@
-modrinth:xaeros-minimap
-xaero.hud.minimap.world.io.MinimapWorldManagerIO
-xaero.hud.module.ModuleSession
-xaero.common.HudMod

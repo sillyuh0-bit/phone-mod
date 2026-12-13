@@ -429,6 +429,12 @@ public final class AutoTest {
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().toggleShare(), null, 40, 0);
         step("159_screen_share", mc -> log("sharing: " + dev.phonemod.phone.call.CallManager.get().sharing()), null, 10, 0);
         step(null, mc -> dev.phonemod.phone.call.CallManager.get().hangUp(), null, 60, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("maps"); }, null, 80, 0);
+        step(null, mc -> { ((dev.phonemod.phone.apps.MapsApp) Phone.get().app("maps")).testAdd("Base");
+            log("maps: xaero installed=" + dev.phonemod.phone.map.Waypoints.xaeroInstalled() + " linked=" + dev.phonemod.phone.map.Waypoints.xaero()
+                + " problem=" + dev.phonemod.phone.map.Waypoints.problem()); }, null, 20, 0);
+        step("160_maps", mc -> log("maps waypoints: " + dev.phonemod.phone.map.Waypoints.all()), null, 5, 0);
+        step(null, mc -> Phone.get().goHome(), null, 5, 0);
         step("139_videos", mc -> { Phone.get().goHome(); Phone.get().open("videos"); log("videos: " + dev.phonemod.phone.apps.VideosApp.INSTANCE.testState()); }, null, 30, 0);
         step("139b_videos_typing", mc -> dev.phonemod.phone.apps.VideosApp.INSTANCE.testType("youtube.com/watch?v=abc"), null, 15, 0);
         step(null, mc -> { dev.phonemod.phone.apps.VideosApp.INSTANCE.back(); Phone.get().goHome(); }, null, 10, 0);

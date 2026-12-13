@@ -1,13 +1,13 @@
 name: PhoneRelay
-version: 1.19.0
+version: 1.20.0
 author: noxcoded
 main: dev.phonemod.relay.plugin.RelayPlugin
 api-version: '1.21'
 description: Relay for the Phone mod, so players can text and call across servers.
 commands:
   phonerelay:
-    description: Manage the phone relay (Gram posts)
-    usage: /phonerelay deletepost <id> | clearposts <player> | gramban <player>
+    description: Manage the phone relay (roles, Discord link, Gram posts)
+    usage: /phonerelay role add <player> <role> | discord <link> | deletepost <id> | clearposts <player> | gramban <player>
     permission: phonerelay.admin
 permissions:
   phonerelay.admin:

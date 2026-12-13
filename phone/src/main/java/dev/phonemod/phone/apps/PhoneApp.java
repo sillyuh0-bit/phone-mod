@@ -61,6 +61,7 @@ public final class PhoneApp extends BaseApp {
                     g.face(p.id(), p.name, 12, y + 5, 20);
                     dot(g, 31, y + 24, p.online);
                     g.text(g.ellipsize(p.name, 100, 0.8f), 40, y + 7, Theme.text(), 0.8f);
+                    dev.phonemod.phone.net.Roles.draw(g, p.uuid, 40.5f + g.width(g.ellipsize(p.name, 100, 0.8f), 0.8f, false), y + 7, 0.8f, G.W - 48);
                     g.text(p.online ? "Online" : "Offline", 40, y + 18, Theme.sub(), 0.5f);
                     g.image(Ids.of("textures/ui/phone_blue.png"), G.W - 42, y + 9, 12, 12, 64, 64);
                     g.image(Ids.of("textures/ui/facetime_blue.png"), G.W - 22, y + 9, 12, 12, 64, 64);

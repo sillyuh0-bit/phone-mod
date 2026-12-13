@@ -145,6 +145,7 @@ public final class ContactsApp extends BaseApp {
             for (PhoneData.Person p : List.copyOf(d.requests.values())) {
                 g.face(p.id(), p.name, 12, y + 4, 22);
                 g.text(g.ellipsize(p.name, 60, 0.75f), 40, y + 6, Theme.text(), 0.75f);
+                dev.phonemod.phone.net.Roles.draw(g, p.uuid, 40.5f + g.width(g.ellipsize(p.name, 60, 0.75f), 0.75f, false), y + 6, 0.75f, G.W - 96);
                 g.text("wants to add you", 40, y + 16, Theme.sub(), 0.5f);
                 String id = p.uuid;
                 button(g, "Accept", G.W - 92, y + 7, 42, 15, Theme.BLUE, 0xFFFFFFFF, () -> Net.accept(id));
@@ -183,7 +184,9 @@ public final class ContactsApp extends BaseApp {
             }
             g.face(p.id(), p.name, 12, y + 4, 20);
             dot(g, 31, y + 23, p.online);
-            g.text(g.ellipsize(p.name, G.W - 50, 0.8f), 40, y + 6, Theme.text(), 0.8f);
+            String shown = g.ellipsize(p.name, G.W - 50, 0.8f);
+            g.text(shown, 40, y + 6, Theme.text(), 0.8f);
+            dev.phonemod.phone.net.Roles.draw(g, p.uuid, 40.5f + g.width(shown, 0.8f, false), y + 6, 0.8f, G.W - 8);
             String sub = p.online ? (p.status == null ? "Online" : p.status) : "Offline";
             g.text(g.ellipsize(sub, G.W - 50, 0.5f), 40, y + 17, Theme.sub(), 0.5f);
             String id = p.uuid;
@@ -277,6 +280,7 @@ public final class ContactsApp extends BaseApp {
         g.center(p.name, G.W / 2f, App.STATUS + 88, Theme.text(), 1.2f);
         g.center(p.online ? (p.status == null ? "Online" : p.status) : "Offline", G.W / 2f, App.STATUS + 103,
             p.online ? Theme.GREEN : Theme.sub(), 0.6f);
+        dev.phonemod.phone.net.Roles.drawCentered(g, p.uuid, G.W / 2f, App.STATUS + 113, 0.75f);
 
         int by = 140;
         String[] labels = {"message", "call", "video"};

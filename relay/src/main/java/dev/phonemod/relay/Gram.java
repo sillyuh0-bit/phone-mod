@@ -28,6 +28,8 @@ public final class Gram {
         public int pics = 1;
         /** a story kept in a highlight: it stays after its 24 hours (just not in Stories) */
         public boolean hl;
+        /** the comment its owner pinned to the top */
+        public String pinned;
         public Set<String> likes = new HashSet<>();
         public List<Comment> comments = new ArrayList<>();
     }
@@ -196,6 +198,15 @@ public final class Gram {
                 dirty = true;
                 sendPost(c, p);
                 if (on && changed && !cm.by.equals(me)) note(cm.by, "clike", c, p, cm.text);
+            }
+            case "g_cpin" -> {
+                Post p = data.posts.get(String.valueOf(f.str("id")));
+                if (p == null || !p.by.equals(me)) return;
+                Comment cm = findComment(p, f.str("cid"));
+                p.pinned = cm == null ? null : cm.id;
+                dirty = true;
+                sendPost(c, p);
+                if (cm != null && !cm.by.equals(me)) note(cm.by, "cpin", c, p, cm.text);
             }
             case "g_post_get" -> {
                 Post p = data.posts.get(String.valueOf(f.str("id")));
@@ -483,6 +494,7 @@ public final class Gram {
         o.addProperty("cap", p.cap);
         o.addProperty("ts", p.ts);
         o.addProperty("story", p.story);
+        if (p.pinned != null && findComment(p, p.pinned) != null) o.addProperty("pinned", p.pinned);
         if (p.video != null) { o.addProperty("video", p.video); o.addProperty("vms", p.vms); }
         if (p.pics > 1) o.addProperty("pics", p.pics);
         o.addProperty("likes", p.likes.size());

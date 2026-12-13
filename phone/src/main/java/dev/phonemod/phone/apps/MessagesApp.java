@@ -227,6 +227,7 @@ public final class MessagesApp extends BaseApp {
                 boolean on = toAdd.contains(p.uuid);
                 g.face(p.id(), p.name, 14, y + 5, 20);
                 g.text(g.ellipsize(p.name, G.W - 80, 0.7f), 42, y + 11, Theme.text(), 0.7f);
+                dev.phonemod.phone.net.Roles.draw(g, p.uuid, 42.5f + g.width(g.ellipsize(p.name, G.W - 80, 0.7f), 0.7f, false), y + 11, 0.7f, G.W - 34);
                 g.circle(G.W - 22, y + 15, 7, on ? Theme.BLUE : Theme.line());
                 if (!on) g.circle(G.W - 22, y + 15, 6, Theme.bg());
                 final String u = p.uuid;
@@ -282,7 +283,9 @@ public final class MessagesApp extends BaseApp {
                 if (t.unread > 0) g.circle(6, y + 18, 3, Theme.BLUE);
                 avatar(g, t, 12, y + 6, 26);
                 if (p != null && p.online) g.circle(36, y + 30, 3, Theme.GREEN);
-                g.text(g.ellipsize(t.name == null ? "?" : t.name, 90, 0.8f), 44, y + 7, Theme.text(), 0.8f);
+                String tn = g.ellipsize(t.name == null ? "?" : t.name, 90, 0.8f);
+                g.text(tn, 44, y + 7, Theme.text(), 0.8f);
+                if (!t.group()) dev.phonemod.phone.net.Roles.draw(g, t.uuid, 44.5f + g.width(tn, 0.8f, false), y + 7, 0.8f, G.W - 40);
                 PhoneData.Message last = t.last();
                 g.right(ago(last.ts) + " >", G.W - 8, y + 8, Theme.sub(), 0.6f);
                 String preview = last.voice != null ? "Voice message" : last.image != null && (last.text == null || last.text.isEmpty()) ? "Photo" : last.text;
@@ -342,6 +345,7 @@ public final class MessagesApp extends BaseApp {
             g.face(p.id(), p.name, 12, y + 4, 22);
             dot(g, 32, y + 24, p.online);
             g.text(p.name, 42, y + 10, Theme.text(), 0.8f);
+            dev.phonemod.phone.net.Roles.draw(g, p.uuid, 42.5f + g.width(p.name, 0.8f, false), y + 10, 0.8f, G.W - 30);
             String id = p.uuid;
             if (groupMode) {
                 boolean on = picked.contains(id);
@@ -757,7 +761,9 @@ public final class MessagesApp extends BaseApp {
         }
         String name = t.name == null ? "?" : t.name;
         g.center(g.ellipsize(name, 100, 0.6f) + " >", G.W / 2f, App.STATUS + 23, Theme.text(), 0.6f);
-        if (person != null && person.status != null && person.online)
+        boolean tagged = !t.group() && !dev.phonemod.phone.net.Roles.of(t.uuid).isEmpty();
+        if (tagged) dev.phonemod.phone.net.Roles.drawCentered(g, t.uuid, G.W / 2f, App.STATUS + 31, 0.5f);
+        else if (person != null && person.status != null && person.online)
             g.center(g.ellipsize(person.status, 120, 0.45f), G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);
         if (t.group()) {
             g.center((t.members.size() + 1) + " people", G.W / 2f, App.STATUS + 31, Theme.sub(), 0.45f);

@@ -423,6 +423,7 @@ public final class GramApp extends BaseApp {
         if (visible(y, 26)) {
             ringedFace(g, p.by, p.name, 9, y + 5, 17);
             bold(g, p.name, 32, y + 7, Theme.text(), 0.62f);
+            dev.phonemod.phone.net.Roles.draw(g, p.by, 32.5f + g.width(p.name, 0.62f, false), y + 7, 0.62f, G.W - 26);
             if (p.video != null) g.text("Original audio", 32, y + 15, Theme.sub(), 0.42f);
             hit(0, Math.max(y, viewTop), G.W / 2, 26, () -> openProfile(p.by));
             g.right("•••", G.W - 10, y + 9, Theme.text(), 0.55f);
@@ -644,6 +645,7 @@ public final class GramApp extends BaseApp {
             int by = Math.round(y + h - 34);
             face(g, p.by, p.name, 10, by, 16);
             bold(g, p.name, 31, by + 4, 0xFFFFFFFF, 0.62f);
+            dev.phonemod.phone.net.Roles.draw(g, p.by, 31.5f + g.width(p.name, 0.62f, false), by + 4, 0.62f, G.W - 30);
             if (p.cap != null) g.text(g.ellipsize(p.cap, G.W - 60, 0.55f), 10, by + 21, 0xFFFFFFFF, 0.55f);
             int rx = G.W - 18, ry = Math.round(y + h - 120);
             float hs = 15 * likeScale(p.id);
@@ -688,7 +690,11 @@ public final class GramApp extends BaseApp {
         } else {
             // top comments in order, each with its replies tucked under it
             List<GramClient.Comment> ordered = new ArrayList<>();
-            for (GramClient.Comment c : p.all) if (c.replyTo == null) {
+            // the pinned comment (and its replies) goes first
+            List<GramClient.Comment> tops = new ArrayList<>();
+            for (GramClient.Comment c : p.all) if (c.replyTo == null && c.id != null && c.id.equals(p.pinned)) tops.add(c);
+            for (GramClient.Comment c : p.all) if (!tops.contains(c)) tops.add(c);
+            for (GramClient.Comment c : tops) if (c.replyTo == null) {
                 ordered.add(c);
                 for (GramClient.Comment r : p.all) if (c.id != null && c.id.equals(r.replyTo)) ordered.add(r);
             }
@@ -724,11 +730,20 @@ public final class GramApp extends BaseApp {
         boolean reply = c.replyTo != null;
         int x = reply ? 30 : 9, fs = reply ? 12 : 15, tx = x + fs + 6;
         List<String> lines = g.wrap(c.text == null ? "" : c.text, G.W - tx - 26, 0.55f);
+        boolean pinned = c.id != null && c.id.equals(p.pinned);
+        if (pinned) {
+            if (visible(y, 10)) {
+                g.image(Ids.of("textures/ui/pin.png"), x + 1, y, 7, 7, 64, 64, Theme.sub());
+                g.text("Pinned by " + (p.name == null ? "author" : p.name), x + 10, y + 0.5f, Theme.sub(), 0.45f);
+            }
+            y += 10;
+        }
         int h = 21 + lines.size() * 9;
         if (visible(y, h)) {
             face(g, c.by, c.name, x, y, fs);
             bold(g, c.name == null ? "" : c.name, tx, y, Theme.text(), 0.55f);
-            if (c.ts > 0) g.text(shortAgo(c.ts), tx + 4 + g.width(c.name == null ? "" : c.name, 0.55f, false), y, Theme.sub(), 0.5f);
+            float rw = dev.phonemod.phone.net.Roles.draw(g, c.by, tx + 0.5f + g.width(c.name == null ? "" : c.name, 0.55f, false), y, 0.55f, G.W - 60);
+            if (c.ts > 0) g.text(shortAgo(c.ts), tx + 4 + rw + g.width(c.name == null ? "" : c.name, 0.55f, false), y, Theme.sub(), 0.5f);
             for (int i = 0; i < lines.size(); i++) g.text(lines.get(i), tx, y + 9 + i * 9, Theme.text(), 0.55f);
             int ly = y + 10 + lines.size() * 9;
             float rx = tx;
@@ -744,6 +759,17 @@ public final class GramApp extends BaseApp {
                 comment.text = "@" + fc.name + " ";
                 comment.focused = true;
             });
+            // your own post: pin a comment to the top (one at a time)
+            if (me().equals(p.by) && !reply && fc.id != null) {
+                float px = rx + g.width("Reply", 0.45f, false) + 8;
+                String lbl = pinned ? "Unpin" : "Pin";
+                g.text(lbl, px, ly, Theme.sub(), 0.45f);
+                hit(Math.round(px) - 2, Math.max(ly - 3, viewTop), Math.round(g.width(lbl, 0.45f, false)) + 6, 11, () -> {
+                    GramClient.pinComment(p, pinned ? null : fc);
+                    Sounds.play(Sounds.TAP, 1.3f, 0.3f);
+                    scrollTarget = 0;
+                });
+            }
             // the heart (pops when you like it)
             String key = "c:" + c.id;
             float hs = 9 * likeScale(key);
@@ -794,6 +820,7 @@ public final class GramApp extends BaseApp {
         stat(g, sx + cw * 2, y + 12, cw, pr.following, "following");
         y += 54;
         bold(g, pr.name, 12, y, Theme.text(), 0.62f);
+        dev.phonemod.phone.net.Roles.draw(g, pr.uuid, 12.5f + g.width(pr.name, 0.62f, false), y, 0.62f, G.W - 10);
         y += 10;
         if (pr.followsYou && !mine) { g.text("Follows you", 12, y, Theme.sub(), 0.5f); y += 9; }
         if (pr.bio != null && !pr.bio.isEmpty()) {
@@ -884,6 +911,7 @@ public final class GramApp extends BaseApp {
         g.fill(0, 0, G.W, top, Theme.bg());
         if (!mine) { g.text("<", 8, App.STATUS + 4, Theme.text(), 1.1f); hit(0, App.STATUS, 30, 20, this::back); }
         bold(g, pr.name, mine ? 12 : 26, App.STATUS + 6, Theme.text(), 0.8f);
+        dev.phonemod.phone.net.Roles.draw(g, pr.uuid, (mine ? 12.5f : 26.5f) + g.width(pr.name, 0.8f, false), App.STATUS + 6, 0.8f, G.W - 40);
     }
 
     private static void stat(G g, int x, int y, int w, int n, String label) {
@@ -1204,7 +1232,8 @@ public final class GramApp extends BaseApp {
         }
         face(g, s.uuid, s.name, 8, App.STATUS + 8, 16);
         bold(g, s.name, 28, App.STATUS + 9, 0xFFFFFFFF, 0.6f);
-        g.text(shortAgo(p.ts), 32 + g.width(s.name, 0.6f, false), App.STATUS + 9, 0xBBFFFFFF, 0.55f);
+        float srw = dev.phonemod.phone.net.Roles.draw(g, s.uuid, 28.5f + g.width(s.name, 0.6f, false), App.STATUS + 9, 0.6f, G.W - 50);
+        g.text(shortAgo(p.ts), 32 + srw + g.width(s.name, 0.6f, false), App.STATUS + 9, 0xBBFFFFFF, 0.55f);
         g.right("×", G.W - 10, App.STATUS + 8, 0xFFFFFFFF, 1.1f);
         pose.popMatrix();
         hit(G.W - 26, App.STATUS + 4, 26, 22, () -> { storyUser = null; viewingHighlight = null; });
@@ -1453,6 +1482,7 @@ public final class GramApp extends BaseApp {
                 case "share" -> " shared your post.";
                 case "reply" -> " replied: " + (a.text() == null ? "" : a.text());
                 case "clike" -> " liked your comment: " + (a.text() == null ? "" : a.text());
+                case "cpin" -> " pinned your comment: " + (a.text() == null ? "" : a.text());
                 default -> " started following you.";
             };
             List<String> lines = g.wrap(a.name() + verb + "  " + shortAgo(a.ts()), G.W - 100, 0.55f);
@@ -1532,6 +1562,7 @@ public final class GramApp extends BaseApp {
                 ringedFace(g, t.uuid, t.name, 12, y + 3, 26);
                 boolean unread = t.unread > 0;
                 if (unread) bold(g, t.name, 46, y + 8, Theme.text(), 0.65f); else g.text(t.name, 46, y + 8, Theme.text(), 0.65f);
+                dev.phonemod.phone.net.Roles.draw(g, t.uuid, 46.5f + g.width(t.name, 0.65f, false), y + 8, 0.65f, G.W - 22);
                 String pv = g.ellipsize(previewText(last), G.W - 110, 0.55f);
                 g.text(pv + "  · " + shortAgo(last.ts), 46, y + 19, unread ? Theme.text() : Theme.sub(), 0.55f);
                 if (unread) g.circle(G.W - 14, y + 16, 3, BLUE);
@@ -1545,6 +1576,7 @@ public final class GramApp extends BaseApp {
             if (visible(y, 34)) {
                 face(g, u, c.name, 12, y + 3, 26);
                 g.text(c.name, 46, y + 8, Theme.text(), 0.65f);
+                dev.phonemod.phone.net.Roles.draw(g, u, 46.5f + g.width(c.name, 0.65f, false), y + 8, 0.65f, G.W - 22);
                 g.text("Tap to chat", 46, y + 19, Theme.sub(), 0.55f);
                 hit(0, Math.max(y, top), G.W, 34, () -> openDm(u));
             }
@@ -1629,6 +1661,7 @@ public final class GramApp extends BaseApp {
         hit(0, App.STATUS, 30, 24, this::back);
         face(g, dmWith, t.name, 26, App.STATUS + 4, 17);
         bold(g, t.name == null ? "" : t.name, 48, App.STATUS + 9, Theme.text(), 0.7f);
+        dev.phonemod.phone.net.Roles.draw(g, dmWith, 48.5f + g.width(t.name == null ? "" : t.name, 0.7f, false), App.STATUS + 9, 0.7f, G.W - 40);
         final String who = dmWith;
         hit(26, App.STATUS, G.W - 60, 24, () -> openProfile(who));
         g.hline(0, top - 1, G.W, Theme.line());

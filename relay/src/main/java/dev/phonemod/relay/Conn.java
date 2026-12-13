@@ -218,6 +218,7 @@ final class Conn {
 
                w.add("outgoing", outgoing);
                this.send(w, null);
+               if (this.relay.roles != null) this.relay.roles.sendAll(this);
 
                for (Store.Queued q : this.relay.store.drain(this.uuid)) {
                   JsonObject j = JsonParser.parseString(q.json).getAsJsonObject();

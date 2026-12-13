@@ -394,6 +394,18 @@ public final class AutoTest {
                 if (p != null && p.all != null && !p.all.isEmpty()) { dev.phonemod.phone.net.GramClient.likeComment(p, p.all.get(0), true); dev.phonemod.phone.net.GramClient.comment(p, "thank you!", p.all.get(0).id); }
                 log("comments: " + (p == null || p.all == null ? -1 : p.all.size())); } }, null, 30, 0);
         step("150b_gram_comments", mc -> { var f = dev.phonemod.phone.net.GramClient.following; if (!f.isEmpty()) dev.phonemod.phone.net.GramClient.open(f.get(0)); }, null, 30, 0);
+        // pin a comment to the top of my post, then the Discord app and role tags
+        step(null, mc -> { var f = dev.phonemod.phone.net.GramClient.following;
+            if (!f.isEmpty()) { var p = dev.phonemod.phone.net.GramClient.posts.get(f.get(0).id);
+                if (p != null && p.all != null) for (var c : p.all) if (c.replyTo == null && !c.by.equals(Net.me())) { dev.phonemod.phone.net.GramClient.pinComment(p, c); break; } } }, null, 20, 0);
+        step(null, mc -> { var f = dev.phonemod.phone.net.GramClient.following; if (!f.isEmpty()) dev.phonemod.phone.net.GramClient.open(f.get(0)); }, null, 30, 0);
+        step("150c_gram_pinned", mc -> { var f = dev.phonemod.phone.net.GramClient.following; var p = f.isEmpty() ? null : dev.phonemod.phone.net.GramClient.posts.get(f.get(0).id);
+            log("pinned: " + (p == null ? null : p.pinned) + " roles bob=" + dev.phonemod.phone.net.Roles.of(BOB).size() + " jeb=" + dev.phonemod.phone.net.Roles.of(JEB).size() + " discord=" + dev.phonemod.phone.net.Roles.discord); }, null, 10, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("discord"); }, null, 100, 0);
+        step("150d_discord", mc -> {}, null, 5, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("contacts"); }, null, 30, 0);
+        step("150e_contacts_roles", mc -> {}, null, 5, 0);
+        step(null, mc -> { Phone.get().goHome(); Phone.get().open("gram"); }, null, 20, 0);
         step(null, mc -> dev.phonemod.phone.apps.GramApp.INSTANCE.testActivity(), null, 30, 0);
         step("151_gram_activity", mc -> log("gram activity: " + dev.phonemod.phone.net.GramClient.activity.size()), null, 10, 0);
         step(null, mc -> {}, null, 200, 0); // the relay's wait between posts

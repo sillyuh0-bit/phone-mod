@@ -297,6 +297,7 @@ public final class SnapApp extends BaseApp {
         for (PhoneData.Person p : friends) {
             g.face(p.id(), p.name, 14, y + 6, 18);
             g.text(g.ellipsize(p.name, G.W - 90, 0.7f), 40, y + 11, 0xFF000000, 0.7f);
+            dev.phonemod.phone.net.Roles.draw(g, p.uuid, 40.5f + g.width(g.ellipsize(p.name, G.W - 90, 0.7f), 0.7f, false), y + 11, 0.7f, G.W - 44);
             streakTag(g, p.uuid, G.W - 40, y + 11, false);
             check(g, G.W - 24, y + 15, picked.contains(p.uuid));
             final String u = p.uuid;
@@ -382,6 +383,7 @@ public final class SnapApp extends BaseApp {
             SnapClient.Sent mine = SnapClient.sent.get(p.uuid);
             g.face(p.id(), p.name, 12, y + 6, 22);
             g.text(g.ellipsize(p.name, G.W - 90, 0.72f), 42, y + 7, 0xFF000000, 0.72f);
+            dev.phonemod.phone.net.Roles.draw(g, p.uuid, 42.5f + g.width(g.ellipsize(p.name, G.W - 90, 0.72f), 0.72f, false), y + 7, 0.72f, G.W - 44);
             String status;
             int col;
             boolean filled;
@@ -463,6 +465,7 @@ public final class SnapApp extends BaseApp {
             g.circle(26, y + 17, 12, 0xFFFFFFFF);
             try { g.face(UUID.fromString(s.uuid()), s.name(), 16, y + 7, 20); } catch (Exception ignored) {}
             g.text(g.ellipsize(s.name(), G.W - 80, 0.7f), 48, y + 9, 0xFF000000, 0.7f);
+            dev.phonemod.phone.net.Roles.draw(g, s.uuid(), 48.5f + g.width(g.ellipsize(s.name(), G.W - 80, 0.7f), 0.7f, false), y + 9, 0.7f, G.W - 10);
             g.text(snapAgo(s.items().get(s.items().size() - 1).ts()), 48, y + 20, 0xFF8A8A8A, 0.55f);
             final SnapClient.Story fs = s;
             hit(0, y, G.W, 36, () -> openStory(fs));

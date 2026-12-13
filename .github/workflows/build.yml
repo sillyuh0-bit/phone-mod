@@ -49,6 +49,7 @@ jobs:
         run: |
           mkdir -p /tmp/relay && cd /tmp/relay
           printf 'port=25590\nonline-mode=false\nmax-image-kb=1024\n' > relay.properties
+          mkdir -p relay-data && cp $GITHUB_WORKSPACE/ci/roles.json relay-data/roles.json
           nohup java -jar $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar > relay.log 2>&1 &
           sleep 2
           nohup python3 -u $GITHUB_WORKSPACE/ci/bob.py > bob.log 2>&1 &

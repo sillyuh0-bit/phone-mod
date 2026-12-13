@@ -26,6 +26,8 @@ public final class GramClient {
         public int pics = 1;
         public List<String[]> last = new ArrayList<>();     // name, text
         public List<Comment> all;                           // every comment (when opened)
+        /** the comment the post's owner pinned to the top, or null */
+        public String pinned;
     }
 
     /** a comment: likes, and the comment it replies to (null for a top one) */
@@ -156,6 +158,14 @@ public final class GramClient {
     public static void likeComment(Post p, Comment c, boolean on) {
         if (c.liked != on) { c.liked = on; c.likes += on ? 1 : -1; }
         JsonObject o = RelayClient.msg("g_clike"); o.addProperty("id", p.id); o.addProperty("cid", c.id); o.addProperty("on", on); send(o, null);
+    }
+
+    /** the post's owner pins a comment to the top (null unpins) */
+    public static void pinComment(Post p, Comment c) {
+        p.pinned = c == null ? null : c.id;
+        JsonObject o = RelayClient.msg("g_cpin"); o.addProperty("id", p.id);
+        if (c != null) o.addProperty("cid", c.id);
+        send(o, null);
     }
 
     public static void open(Post p) {
@@ -379,6 +389,7 @@ public final class GramClient {
                     case "share" -> name + " shared your post.";
                     case "reply" -> name + " replied to your comment.";
                     case "clike" -> name + " liked your comment.";
+                    case "cpin" -> name + " pinned your comment.";
                     default -> name + " started following you.";
                 };
                 UUID u = null;
@@ -397,6 +408,7 @@ public final class GramClient {
         p.name = str(o, "name");
         p.cap = str(o, "cap");
         p.ts = o.get("ts").getAsLong();
+        p.pinned = str(o, "pinned");
         p.story = o.get("story").getAsBoolean();
         p.likes = o.get("likes").getAsInt();
         p.liked = o.get("liked").getAsBoolean();

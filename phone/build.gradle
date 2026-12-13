@@ -61,11 +61,27 @@ tasks.register('probe') {
     doLast {
         def names = (project.findProperty('classes') ?: '').split(',').findAll { it }
         def cp = sourceSets.main.compileClasspath.files.collect { it.absolutePath }.join(File.pathSeparator)
+        // Rinku (not a dependency): fetched from Modrinth just to read its API
+        def extraJars = []
+        if (names.any { it.contains('rinku') || it.contains('org.cef') }) {
+            def rj = file("${buildDir}/rinku-probe.jar")
+            try {
+                def ua = ['User-Agent': 'noxphone-ci']
+                def api = new URL('https://api.modrinth.com/v2/project/rinku/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%221.21.11%22%5D').getText(requestProperties: ua)
+                def v = new groovy.json.JsonSlurper().parseText(api)[0]
+                def f = v.files.find { it.primary } ?: v.files[0]
+                rj.parentFile.mkdirs()
+                rj.bytes = new URL(f.url).getBytes(requestProperties: ua)
+                println "rinku: ${v.version_number} ${f.filename}"
+                extraJars << rj
+                cp += File.pathSeparator + rj.absolutePath
+            } catch (e) { println "rinku download failed: ${e}" }
+        }
         names.each { n ->
             if (n.startsWith('list:')) {
                 def rx = java.util.regex.Pattern.compile(n.substring(5).trim())
                 def found = []
-                sourceSets.main.compileClasspath.files.findAll { it.name.endsWith('.jar') }.each { jf ->
+                (sourceSets.main.compileClasspath.files + extraJars).findAll { it.name.endsWith('.jar') }.each { jf ->
                     new java.util.zip.ZipFile(jf).withCloseable { z ->
                         z.entries().each { e ->
                             def cn = e.name.replace('/', '.')

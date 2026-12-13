@@ -301,6 +301,8 @@ public final class GramApp extends BaseApp {
             }
             yy += h;
         }
+        // a story on top has the video player to itself (two fighting over it every frame froze the game)
+        if (storyUser != null) best = null;
         for (Post p : list) y = drawPostCard(g, p, y, false, p.id.equals(best), feedSound);
         contentHeight = y + (int) scroll - top + 10;
         g.unclip();
@@ -547,7 +549,7 @@ public final class GramApp extends BaseApp {
             Post p = reels.get(i);
             boolean cur = i == reel && Math.abs(y) < h * 0.5f;
             boolean drew = false;
-            if (cur) {
+            if (cur && storyUser == null) {
                 Video.Player pl = videoFor(p, true);
                 if (pl != null && pl.image() != null) { pl.draw(g, 0, y, G.W, h, true); drew = true; }
             }
@@ -594,7 +596,7 @@ public final class GramApp extends BaseApp {
         viewBottom = G.H - TAB;
         int y = top - (int) scroll;
         g.clip(0, top, G.W, viewBottom - top);
-        y = drawPostCard(g, p, y, true, true, true);
+        y = drawPostCard(g, p, y, true, storyUser == null, true);
         g.hline(0, y, G.W, Theme.line());
         y += 6;
         if (p.all == null) spinner(g, G.W / 2, y + 8);

@@ -27,8 +27,35 @@ public final class Phone {
             this.title = title; this.body = body; this.face = face; this.appId = appId; this.onClick = onClick; this.duration = duration;
         }
 
+        // swiping it away: where your finger has it, where it's drawn, and when it was flung off
+        public float dragX, dragY, shownX, shownY, lockY = Float.NaN;
+        public boolean held;
+        public long flungAt;
+        public int flingDir;
+
         public float age() { return (System.currentTimeMillis() - created) / 1000f; }
-        public boolean expired() { return System.currentTimeMillis() - created > duration; }
+        public boolean expired() {
+            if (flungAt > 0) return System.currentTimeMillis() - flungAt > 260;
+            return !held && System.currentTimeMillis() - created > duration;
+        }
+
+        /** sends it off the screen (-1 left, 1 right, 2 up), then it's gone */
+        public void fling(int dir) {
+            if (flungAt > 0) return;
+            flungAt = System.currentTimeMillis();
+            flingDir = dir;
+            held = false;
+        }
+
+        /** eases the drawn offset toward the finger / off screen; call once per frame */
+        public void animate() {
+            float tx = dragX, ty = dragY;
+            if (flungAt > 0 && System.currentTimeMillis() >= flungAt) { tx = flingDir == 2 ? dragX : flingDir * 260f; ty = flingDir == 2 ? -90f : dragY; }
+            float k = held ? 0.65f : 0.32f;
+            shownX += (tx - shownX) * k;
+            shownY += (ty - shownY) * k;
+        }
+    }
     }
 
     private static final Phone INSTANCE = new Phone();

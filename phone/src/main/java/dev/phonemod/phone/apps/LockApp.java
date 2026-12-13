@@ -15,6 +15,19 @@ import java.util.Locale;
 
 public final class LockApp extends BaseApp {
     private final List<Phone.Banner> notes = new ArrayList<>();
+    // where each notification was drawn this frame (for swiping one away)
+    private final List<float[]> rows = new ArrayList<>();
+    private final List<Phone.Banner> rowNotes = new ArrayList<>();
+    private Phone.Banner swipeNote;
+    private boolean noteSwipe, clearArmed;
+    private double startX;
+
+    /** test hooks */
+    public int notificationCount() { int n = 0; for (Phone.Banner b : notes) if (b.flungAt == 0) n++; return n; }
+
+    public void testSwipeFirst() { if (!notes.isEmpty()) notes.get(0).fling(-1); }
+
+    public void testClearAll() { for (Phone.Banner b : notes) b.fling(1); }
 
     public LockApp() { super("lock", "Lock Screen"); }
 
@@ -34,12 +47,31 @@ public final class LockApp extends BaseApp {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         startY = y;
+        startX = x;
+        noteSwipe = false;
+        swipeNote = null;
+        for (int i = 0; i < rows.size() && i < rowNotes.size(); i++) {
+            float ry = rows.get(i)[0];
+            if (y >= ry && y < ry + 36 && rowNotes.get(i).flungAt == 0) { swipeNote = rowNotes.get(i); break; }
+        }
         swiping = !customizing;
         return super.mouseClicked(x, y, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
+        if (swipeNote != null && !noteSwipe && Math.abs(x - startX) > 6 && Math.abs(x - startX) > Math.abs(y - startY)) {
+            noteSwipe = true;
+            swiping = false;
+            drag = 0;
+            swipeNote.held = true;
+            cancelPress();
+        }
+        if (noteSwipe) {
+            // left or right, following your finger
+            swipeNote.dragX = (float) (x - startX);
+            return true;
+        }
         if (!swiping) return false;
         super.mouseDragged(x, y, 0, 0);
         double d = startY - y;
@@ -50,6 +82,16 @@ public final class LockApp extends BaseApp {
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
+        if (noteSwipe) {
+            Phone.Banner b = swipeNote;
+            noteSwipe = false;
+            swipeNote = null;
+            b.held = false;
+            if (Math.abs(b.dragX) > 50) b.fling(b.dragX < 0 ? -1 : 1);
+            else b.dragX = 0;
+            return true;
+        }
+        swipeNote = null;
         boolean was = swiping;
         swiping = false;
         if (was && drag > 60) {
@@ -184,15 +226,52 @@ public final class LockApp extends BaseApp {
             hit(G.W / 2 + 18, cy - 8, 24, 16, dev.phonemod.phone.media.Playing::next);
             y += 58;
         }
+        notes.removeIf(b -> b.flungAt > 0 && System.currentTimeMillis() - b.flungAt > 260);
+        rows.clear();
+        rowNotes.clear();
+        boolean any = false;
+        for (Phone.Banner b : notes) if (b.flungAt == 0) any = true;
+        if (!any) clearArmed = false;
+        if (!notes.isEmpty()) {
+            // header: the X turns into "Clear" (like iOS), and that clears them all
+            float ha = any ? 1f : 0f;
+            if (ha > 0) {
+                g.text("Notification Center", 12, y + 2, 0xDDFFFFFF, 0.65f);
+                if (clearArmed) {
+                    g.round(G.W - 50, y - 1, 40, 13, 6, 0x66000000);
+                    g.center("Clear", G.W - 30f, y + 2, 0xFFFFFFFF, 0.55f);
+                    hit(G.W - 52, y - 4, 44, 19, () -> {
+                        int i = 0;
+                        for (Phone.Banner b : notes) { b.fling(1); b.flungAt += 35L * i++; }
+                        clearArmed = false;
+                        dev.phonemod.phone.Sounds.play(dev.phonemod.phone.Sounds.TAP, 1.2f, 0.4f);
+                    });
+                } else {
+                    g.circle(G.W - 18, y + 5, 6, 0x66000000);
+                    g.center("x", G.W - 18f, y + 2, 0xFFFFFFFF, 0.6f);
+                    hit(G.W - 30, y - 4, 24, 19, () -> clearArmed = true);
+                }
+            }
+            y += 16;
+        }
         for (Phone.Banner b : notes) {
-            PhoneRenderer.drawBanner(g, b, 8, y, G.W - 16);
+            b.animate();
+            if (Float.isNaN(b.lockY)) b.lockY = y;
+            b.lockY += (y - b.lockY) * 0.3f;
+            int ry = Math.round(b.lockY);
+            int bx = 8 + Math.round(b.shownX);
+            float fade = Math.max(0f, 1f - Math.abs(b.shownX) / 220f);
+            if (fade > 0.02f) PhoneRenderer.drawBanner(g, b, bx, ry, G.W - 16);
+            rows.add(new float[]{ry});
+            rowNotes.add(b);
             final Phone.Banner fb = b;
-            hit(8, y, G.W - 16, 36, () -> {
+            if (b.flungAt == 0) hit(8, ry, G.W - 16, 36, () -> {
+                if (noteSwipe) return;
                 notes.remove(fb);
                 Phone.get().unlock();
                 if (fb.onClick != null) fb.onClick.run();
             });
-            y += 40;
+            if (b.flungAt == 0 || System.currentTimeMillis() < b.flungAt) y += 40;
             if (y > G.H - 90) break;
         }
 

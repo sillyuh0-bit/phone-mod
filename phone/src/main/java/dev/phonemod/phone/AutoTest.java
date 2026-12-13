@@ -337,6 +337,33 @@ public final class AutoTest {
                 log("opus: " + bytes * 8 / 1000 + " kbit/s, energy in/out " + Math.round(Math.sqrt(sig)) + "/" + Math.round(Math.sqrt(err)) + ", concealment " + plc + " samples");
             } catch (Throwable e) { log("opus FAILED: " + e); }
         }, null, 1, 0);
+        // ---- clearing notifications ----
+        step(null, mc -> { Phone.get().lock(); Phone.get().notify("Bob", "first one", null, "messages", null);
+            Phone.get().notify("Alice", "second one", null, "messages", null); Phone.get().notify("Settings", "third one", null, "settings", null); }, null, 30, 0);
+        step("134_lock_notifs", mc -> log("notifications: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 10, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).testSwipeFirst(), null, 8, 0);
+        step("135_notif_swiped", mc -> log("after swipe: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 20, 0);
+        step(null, mc -> ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).testClearAll(), null, 25, 0);
+        step("136_notif_cleared", mc -> log("after clear all: " + ((dev.phonemod.phone.apps.LockApp) Phone.get().app("lock")).notificationCount()), null, 10, 0);
+        step(null, mc -> { Phone.get().unlock(); Phone.get().goHome(); }, null, 10, 0);
+        // ---- trimming and sending videos ----
+        step(null, mc -> { Phone.get().open("photos"); ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).openFirst(); }, null, 30, 0);
+        step("137_video_trim", mc -> ((dev.phonemod.phone.apps.PhotosApp) Phone.get().app("photos")).testTrim(), null, 25, 0);
+        step(null, mc -> {
+            var v = firstVideo();
+            try {
+                var c = dev.phonemod.phone.media.Video.read(v);
+                var t = dev.phonemod.phone.media.Video.trim(v, c.ms() / 4, c.ms() * 3 / 4);
+                var c2 = dev.phonemod.phone.media.Video.read(t);
+                log("trim: " + c.frames().size() + " frames " + c.ms() + "ms -> " + c2.frames().size() + " frames " + c2.ms() + "ms");
+                long size = java.nio.file.Files.size(v);
+                byte[] small = dev.phonemod.phone.media.Video.forSending(v, size / 3);
+                log("send size: " + size + " -> " + small.length + " (limit " + size / 3 + ") playable=" + (dev.phonemod.phone.media.Video.read(t) != null));
+            } catch (Throwable e) { log("trim FAILED: " + e); }
+        }, null, 20, 0);
+        step(null, mc -> { Phone.get().back(); Phone.get().goHome(); Phone.get().open("camera"); }, null, 40, 0);
+        step("138_camera_lens", mc -> {}, null, 10, 0);
+        step(null, mc -> Phone.get().goHome(), null, 10, 0);
         step("126_phone_back", mc -> { mc.setScreen(null); dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 180; }, null, 20, 0);
         step("127_phone_back_angle", mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 145, null, 10, 0);
         step(null, mc -> dev.phonemod.phone.render.PhoneHand.SHOW_BACK = 0, null, 5, 0);

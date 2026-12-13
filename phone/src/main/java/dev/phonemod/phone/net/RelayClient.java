@@ -32,7 +32,7 @@ public final class RelayClient {
 
     private RelayClient() {}
 
-    public void setListener(Consumer<Frames.Frame> l) { listener = l; }
+    public void setListener(Consumer<Frames.Frame> l) { ListenerFix.set(this, l); }
     public State state() { return state; }
     public String stateText() { return stateText; }
     public boolean connected() { return state == State.CONNECTED; }
@@ -179,6 +179,7 @@ public final class RelayClient {
         socket = s;
         s.connect(new InetSocketAddress(host, port), 8000);
         s.setTcpNoDelay(true);
+        s.setSendBufferSize(64 * 1024);
         s.setSoTimeout(60_000);
         DataInputStream in = new DataInputStream(new BufferedInputStream(s.getInputStream()));
         DataOutputStream o = new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));

@@ -83,7 +83,7 @@ public final class SelfieView {
         try {
             RenderTarget main = mc.getMainRenderTarget();
             int gs = mc.getWindow().getGuiScale();
-            int ph = Math.min(960, main.height);
+            int ph = Math.min(1920, main.height);
             int pw = Math.min(main.width, Math.round(ph * 9f / 16f));
             int bw = Math.max(9, pw / gs), bh = Math.max(16, Math.round(bw * 16f / 9f));
             pw = bw * gs;

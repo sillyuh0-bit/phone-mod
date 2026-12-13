@@ -29,7 +29,8 @@ public final class MediaClient {
     public static void upload(Path file, BiConsumer<String, String> done) {
         dev.phonemod.phone.media.Images.WORKER.submit(() -> {
             byte[] b;
-            try { b = Files.readAllBytes(file); } catch (Exception e) {
+            // made small enough for the relay (default limit 16 MB); your camera roll keeps the full one
+            try { b = dev.phonemod.phone.media.Video.isVideo(file) ? dev.phonemod.phone.media.Video.forSending(file, 15L * 1024 * 1024) : Files.readAllBytes(file); } catch (Exception e) {
                 Minecraft.getInstance().execute(() -> done.accept(null, "Couldn't read the video."));
                 return;
             }
@@ -38,7 +39,7 @@ public final class MediaClient {
                 uploads.put(uid, (id, err) -> {
                     if (id != null) {
                         // keep our own copy under its relay id, so it plays without downloading
-                        try { Files.copy(file, cached(id), java.nio.file.StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
+                        try { Files.write(cached(id), b); } catch (Exception ignored) {}
                     }
                     done.accept(id, err);
                 });

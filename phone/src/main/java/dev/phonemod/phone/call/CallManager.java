@@ -21,7 +21,14 @@ public final class CallManager {
     private static final CallManager INSTANCE = new CallManager();
     public static CallManager get() { return INSTANCE; }
 
-    public static final int VIDEO_W = 198, VIDEO_H = 352;
+    public static final int VIDEO_W = 432, VIDEO_H = 768, VIDEO_FPS = 24;
+    /** bytes per second of video we send: under the relay's 600 KB/s limit, with room to spare */
+    private static final int VIDEO_BUDGET = 430_000;
+    private float jpegQ = 0.72f;
+    private double videoTokens = VIDEO_BUDGET;
+    private long videoRefill;
+    // newest picture from the other phone waiting to be decoded (older ones are skipped, never queued)
+    private final java.util.concurrent.atomic.AtomicReference<byte[]> remoteJpg = new java.util.concurrent.atomic.AtomicReference<>();
 
     private State state = State.IDLE;
     private String callId, peer, peerName;
@@ -243,12 +250,15 @@ public final class CallManager {
                 else a.play(f.data(), f.json().has("r") ? f.json().get("r").getAsInt() : 16000); // an older phone
             }
         } else if (f.type().equals("v")) {
-            byte[] jpg = f.data();
-            Images.WORKER.submit(() -> {
-                try {
-                    pendingRemote = Images.pixels(Images.decode(jpg));
-                    lastRemoteFrame = System.currentTimeMillis();
-                } catch (Exception ignored) {}
+            // only decode the newest picture: a backlog here is what made calls seconds behind
+            if (remoteJpg.getAndSet(f.data()) == null) Images.WORKER.submit(() -> {
+                byte[] jpg;
+                while ((jpg = remoteJpg.getAndSet(null)) != null) {
+                    try {
+                        pendingRemote = Images.pixels(Images.decode(jpg));
+                        lastRemoteFrame = System.currentTimeMillis();
+                    } catch (Exception ignored) {}
+                }
             });
         }
     }
@@ -319,10 +329,20 @@ public final class CallManager {
     private void updateFeed() {
         if (camOn && feed == null) {
             final String id = callId;
-            feed = ViewCapture.open(VIDEO_W, VIDEO_H, dev.phonemod.phone.data.Settings.get().performance ? 6 : 10, px -> {
+            feed = ViewCapture.open(VIDEO_W, VIDEO_H, VIDEO_FPS, px -> {
                 pendingSelf = px;
                 try {
-                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), 0.62f);
+                    long now = System.nanoTime();
+                    if (videoRefill == 0) videoRefill = now;
+                    videoTokens = Math.min(VIDEO_BUDGET / 3.0, videoTokens + (now - videoRefill) / 1e9 * VIDEO_BUDGET);
+                    videoRefill = now;
+                    if (videoTokens <= 0) return; // over the limit: skip this picture rather than fall behind
+                    byte[] jpg = Images.jpeg(Images.fromPixels(px.argb(), px.w(), px.h()), jpegQ);
+                    videoTokens -= jpg.length + 64;
+                    // steer the picture size toward what fits the limit at full frame rate
+                    int want = VIDEO_BUDGET / VIDEO_FPS;
+                    if (jpg.length > want * 1.15f) jpegQ = Math.max(0.42f, jpegQ - 0.04f);
+                    else if (jpg.length < want * 0.8f) jpegQ = Math.min(0.86f, jpegQ + 0.02f);
                     JsonObject o = RelayClient.msg("v");
                     o.addProperty("callId", id);
                     RelayClient.get().send(o, jpg);

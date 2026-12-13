@@ -85,6 +85,7 @@ public final class PhoneScreen extends Screen {
 
     /** true while a mouse button is held (the pointer shrinks a little) */
     public static boolean mouseDown;
+    private Phone.Banner heldBanner;
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
@@ -109,8 +110,10 @@ public final class PhoneScreen extends Screen {
         }
         Phone.Banner b = PhoneRenderer.bannerAt(px, py);
         if (b != null) {
-            Phone.get().dismissBanner(b);
-            if (b.onClick != null) b.onClick.run();
+            // held: drag it up or sideways to clear it, or let go to open it
+            heldBanner = b;
+            b.held = true;
+            b.dragX = b.dragY = 0;
             return true;
         }
         if (!Switcher.isOpen() && ControlCenter.mouseClicked(px, py)) return true;
@@ -126,6 +129,11 @@ public final class PhoneScreen extends Screen {
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
         if (Math.abs(px - pressX) + Math.abs(py - pressY) > 4) dragged = true;
+        if (heldBanner != null) {
+            heldBanner.dragX = (float) (px - pressX);
+            heldBanner.dragY = (float) (py - pressY);
+            return true;
+        }
         if (ControlCenter.mouseDragged(px, py)) return true;
         if (pressOnBar) return true;
         if (Switcher.isOpen()) { Switcher.mouseDragged(px, py); return true; }
@@ -139,6 +147,16 @@ public final class PhoneScreen extends Screen {
         mouseDown = false;
         double[] pp = phone(e.x(), e.y());
         double px = pp[0], py = pp[1];
+        if (heldBanner != null) {
+            Phone.Banner b = heldBanner;
+            heldBanner = null;
+            b.held = false;
+            if (b.dragY < -12) b.fling(2);
+            else if (Math.abs(b.dragX) > 45) b.fling(b.dragX < 0 ? -1 : 1);
+            else if (!dragged) { Phone.get().dismissBanner(b); if (b.onClick != null) b.onClick.run(); }
+            else b.dragX = b.dragY = 0; // not far enough: it springs back
+            return true;
+        }
         if (ControlCenter.mouseReleased(px, py)) return true;
         if (pressOnBar) {
             pressOnBar = false;

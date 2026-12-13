@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream;
  * one ".pvid" file (a zip: info.json, f00000.jpg..., audio.ulaw), and played back in Photos.
  */
 public final class Video {
-    public static final int FPS = 24, MAX_MS = VoiceNotes.MAX_MS, SIZE = 432;
+    public static final int FPS = 24, MAX_MS = VoiceNotes.MAX_MS, SIZE = 960;
     private static final Gson GSON = new Gson();
     private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "phone-video");
@@ -66,7 +66,7 @@ public final class Video {
         ENCODER.submit(() -> {
             try {
                 var img = Images.fit(Images.fromPixels(px.argb(), px.w(), px.h()), SIZE);
-                byte[] jpg = Images.jpeg(img, 0.72f);
+                byte[] jpg = Images.jpeg(img, 0.85f);
                 synchronized (frames) {
                     frames.add(jpg);
                     times.add(t);
@@ -112,6 +112,125 @@ public final class Video {
             final Path res = out;
             Minecraft.getInstance().execute(() -> done.accept(res));
         });
+    }
+
+    // ---------------------------------------------------------------- editing and sending
+
+    /** a whole video read into memory */
+    public record Clip(List<byte[]> frames, long[] t, long ms, byte[] audio) {}
+
+    public static Clip read(Path p) throws java.io.IOException {
+        List<byte[]> list = new ArrayList<>();
+        JsonObject info = null;
+        byte[] audio = null;
+        try (ZipInputStream z = new ZipInputStream(Files.newInputStream(p))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                byte[] bb = z.readAllBytes();
+                if (e.getName().equals("info.json")) info = GSON.fromJson(new String(bb), JsonObject.class);
+                else if (e.getName().equals("audio.ulaw")) audio = bb;
+                else if (e.getName().startsWith("f")) list.add(bb);
+            }
+        }
+        if (info == null || list.isEmpty()) throw new java.io.IOException("broken video");
+        long[] t = new long[list.size()];
+        var arr = info.getAsJsonArray("t");
+        for (int i = 0; i < t.length; i++) t[i] = arr != null && i < arr.size() ? arr.get(i).getAsLong() : i * 1000L / 15;
+        return new Clip(list, t, info.get("ms").getAsLong(), audio);
+    }
+
+    /** writes a clip; w/h are read from its first frame */
+    public static byte[] write(Clip c) throws java.io.IOException {
+        var first = Images.decode(c.frames().get(0));
+        JsonObject info = new JsonObject();
+        info.addProperty("w", first.getWidth());
+        info.addProperty("h", first.getHeight());
+        info.addProperty("ms", c.ms());
+        info.addProperty("audio", c.audio() != null);
+        info.add("t", GSON.toJsonTree(c.t()));
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(bo)) {
+            z.setLevel(0);
+            put(z, "info.json", GSON.toJson(info).getBytes());
+            for (int i = 0; i < c.frames().size(); i++) put(z, String.format("f%05d.jpg", i), c.frames().get(i));
+            if (c.audio() != null) put(z, "audio.ulaw", c.audio());
+        }
+        return bo.toByteArray();
+    }
+
+    /** the part of a video from a to b (ms), saved as a new video in the camera roll */
+    public static Path trim(Path p, long a, long b) throws java.io.IOException {
+        Clip c = read(p);
+        a = Math.max(0, Math.min(a, c.ms()));
+        b = Math.max(a + 100, Math.min(b, c.ms()));
+        List<byte[]> fs = new ArrayList<>();
+        List<Long> ts = new ArrayList<>();
+        for (int i = 0; i < c.frames().size(); i++) {
+            long t = c.t()[i];
+            boolean last = i + 1 >= c.t().length || c.t()[i + 1] > a; // the frame showing at a
+            if (t >= b) break;
+            if (t < a && !last) continue;
+            fs.add(c.frames().get(i));
+            ts.add(Math.max(0, t - a));
+        }
+        if (fs.isEmpty()) throw new java.io.IOException("nothing left");
+        byte[] audio = null;
+        if (c.audio() != null) {
+            int from = (int) Math.min(c.audio().length, a * VoiceNotes.RATE / 1000), to = (int) Math.min(c.audio().length, b * VoiceNotes.RATE / 1000);
+            if (to - from > VoiceNotes.RATE / 4) audio = java.util.Arrays.copyOfRange(c.audio(), from, to);
+        }
+        long[] t = new long[ts.size()];
+        for (int i = 0; i < t.length; i++) t[i] = ts.get(i);
+        byte[] out = write(new Clip(fs, t, b - a, audio));
+        String base = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + "_trim";
+        Path dest = Photos.dir().resolve(base + ".pvid");
+        Files.write(dest, out);
+        Photos.refresh();
+        return dest;
+    }
+
+    // picture size, quality and frame rate to try, best first, until a video fits
+    private static final float[][] SEND_STEPS = {
+        {960, 0.82f, 24}, {720, 0.78f, 24}, {640, 0.74f, 24}, {540, 0.72f, 24}, {480, 0.68f, 20},
+        {432, 0.64f, 20}, {384, 0.6f, 16}, {320, 0.56f, 14}, {270, 0.5f, 12}};
+
+    /**
+     * The video as it will be sent: the camera roll keeps full quality, but a send has to fit the
+     * relay's size limit, so a long video is made smaller (and a short one goes as it is).
+     */
+    public static byte[] forSending(Path p, long maxBytes) throws java.io.IOException {
+        long size = Files.size(p);
+        if (size <= maxBytes) return Files.readAllBytes(p);
+        Clip c = read(p);
+        long audio = c.audio() == null ? 0 : c.audio().length;
+        for (float[] step : SEND_STEPS) {
+            int px = (int) step[0];
+            float q = step[1];
+            long gap = (long) (1000 / step[2]) - 4;
+            // the frames this frame rate keeps
+            List<Integer> keep = new ArrayList<>();
+            long lastT = Long.MIN_VALUE;
+            for (int i = 0; i < c.t().length; i++) if (c.t()[i] - lastT >= gap) { keep.add(i); lastT = c.t()[i]; }
+            // guess from a few frames before doing them all
+            int probe = Math.min(keep.size(), 6);
+            long sum = 0;
+            for (int k = 0; k < probe; k++) sum += shrink(c.frames().get(keep.get(k * keep.size() / probe)), px, q).length;
+            long guess = sum / Math.max(1, probe) * keep.size() + audio + 4096L + keep.size() * 64L;
+            if (guess > maxBytes * 0.97 && step != SEND_STEPS[SEND_STEPS.length - 1]) continue;
+            List<byte[]> fs = new ArrayList<>();
+            long[] t = new long[keep.size()];
+            for (int k = 0; k < keep.size(); k++) {
+                fs.add(shrink(c.frames().get(keep.get(k)), px, q));
+                t[k] = c.t()[keep.get(k)];
+            }
+            byte[] out = write(new Clip(fs, t, c.ms(), c.audio()));
+            if (out.length <= maxBytes || step == SEND_STEPS[SEND_STEPS.length - 1]) return out;
+        }
+        return Files.readAllBytes(p);
+    }
+
+    private static byte[] shrink(byte[] jpg, int px, float q) throws java.io.IOException {
+        return Images.jpeg(Images.fit(Images.decode(jpg), px), q);
     }
 
     private static void put(ZipOutputStream z, String name, byte[] b) throws java.io.IOException {
@@ -198,6 +317,7 @@ public final class Video {
         }
 
         private void load() {
+            if (closed) return;
             try (ZipInputStream z = new ZipInputStream(Files.newInputStream(path))) {
                 List<byte[]> list = new ArrayList<>();
                 JsonObject info = null;
@@ -222,7 +342,7 @@ public final class Video {
                 ts = t;
                 fs = list;
                 ready = true;
-                Minecraft.getInstance().execute(() -> { update(); play(); });
+                Minecraft.getInstance().execute(() -> { if (!closed) { update(); play(); } });
             } catch (Exception ex) {
                 failed = true;
                 System.err.println("[phone] can't play video: " + ex);
@@ -274,7 +394,10 @@ public final class Video {
             if (was) play();
         }
 
+        private volatile boolean closed;
+
         public void close() {
+            closed = true;
             pause();
             a.release();
             b.release();
@@ -319,6 +442,7 @@ public final class Video {
                 try {
                     Images.Pixels px = Images.pixels(Images.decode(bytes));
                     Minecraft.getInstance().execute(() -> {
+                        if (closed) return; // closed while this frame was decoding: don't bring its texture back
                         target.set(px.argb(), px.w(), px.h());
                         if (first) decA = false; else decB = false;
                     });

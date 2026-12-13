@@ -8,7 +8,7 @@ import java.lang.reflect.Method;
 public final class Shaders {
     private static Object api;
     private static Method inUse;
-    private static boolean tried;
+    private static boolean tried, shaderMod;
 
     private Shaders() {}
 
@@ -19,7 +19,9 @@ public final class Shaders {
         if (fake) return true;
         if (!tried) {
             tried = true;
-            if (FabricLoader.getInstance().isModLoaded("iris")) {
+            FabricLoader fl = FabricLoader.getInstance();
+            shaderMod = fl.isModLoaded("iris") || fl.isModLoaded("oculus") || fl.isModLoaded("optifabric");
+            if (fl.isModLoaded("iris")) {
                 try {
                     Class<?> c = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                     api = c.getMethod("getInstance").invoke(null);
@@ -29,11 +31,12 @@ public final class Shaders {
                 }
             }
         }
-        if (api == null) return false;
+        // a shader mod we can't ask: play it safe (a second world pass inside a shader pipeline breaks)
+        if (api == null) return shaderMod;
         try {
             return (Boolean) inUse.invoke(api);
         } catch (Throwable t) {
-            return false;
+            return shaderMod;
         }
     }
 }

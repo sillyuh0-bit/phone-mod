@@ -79,9 +79,9 @@ public final class CameraApp extends BaseApp {
     public void onOpen() {
         int q = dev.phonemod.phone.data.Settings.get().camQ();
         if (feed == null) feed = switch (q) {
-            case 0 -> ViewCapture.open(252, 448, 12, this::onFrame);
-            case 1 -> ViewCapture.open(324, 576, 18, this::onFrame);
-            default -> ViewCapture.open(396, 704, 24, this::onFrame);
+            case 0 -> ViewCapture.open(540, 960, 20, this::onFrame);
+            case 1 -> ViewCapture.open(720, 1280, 24, this::onFrame);
+            default -> ViewCapture.open(1080, 1920, 30, this::onFrame);
         };
         applyView();
     }
@@ -102,15 +102,14 @@ public final class CameraApp extends BaseApp {
         SelfieView.camera = selfie();
         float z = zoom();
         if (selfie()) {
-            SelfieCam.FOV = mode == PORTRAIT ? 62f : z < 1f ? 96f : 80f;
+            SelfieCam.FOV = mode == PORTRAIT ? 70f : z < 1f ? 112f : 88f;
             if (feed != null) feed.crop = 1f;
         } else {
             // the back camera: drawn with its own lens when possible, so zooming stays sharp
             boolean own = SelfieCam.usable();
             dev.phonemod.phone.render.BackView.wanted = own;
             if (own) {
-                double base = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get());
-                dev.phonemod.phone.render.BackView.fov = (float) Math.toDegrees(2 * Math.atan(Math.tan(base / 2) * crop()));
+                dev.phonemod.phone.render.BackView.fov = lensFov();
             }
             if (feed != null) feed.crop = own ? 1f : crop();
         }
@@ -128,7 +127,14 @@ public final class CameraApp extends BaseApp {
     private float zoom() { return selfie() ? FRONT_ZOOM[frontZoom] : BACK_ZOOM[backZoom] * (mode == PORTRAIT ? 1.5f : 1f); }
 
     /** the part of the screen the back camera uses at this zoom */
-    private float crop() { return Math.min(1f, 0.5f / zoom()); }
+    /** the back lens: 0.5x is a 120 degree ultra wide, 1x about 82 degrees, and so on (narrower vertically on screen) */
+    private float lensFov() { return (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(60)) * 0.5f / zoom())); }
+
+    /** without its own lens (shaders) the camera crops the screen: the part of it that lens would see */
+    private float crop() {
+        double game = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get());
+        return (float) Math.min(1, Math.tan(Math.toRadians(lensFov()) / 2) / Math.tan(game / 2));
+    }
 
     private void setMode(int m) {
         if (m == mode || m < 0 || m >= MODES.length || dev.phonemod.phone.media.Video.recording()) return;

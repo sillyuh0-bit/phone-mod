@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 45 seconds, and played back through your speakers. Only you and the person you send it to hear it.
  */
 public final class VoiceNotes {
-    public static final int RATE = 16000, MAX_MS = 45_000;
+    public static final int RATE = 16000, MAX_MS = 60_000;
     private static final AudioFormat HW = new AudioFormat(48000, 16, 1, true, false);
 
     private VoiceNotes() {}

@@ -138,7 +138,7 @@ public final class SelfieCam {
             acc.phone$setRotation(camYaw, Mth.clamp(camPitch, -89f, 89f));
             acc.phone$setDetached(true);
             // FaceTime always uses the wide (.7x) front lens, like the iPhone
-            passFov = SelfieView.call && !SelfieView.camera ? 96f : FOV;
+            passFov = SelfieView.call && !SelfieView.camera ? 110f : FOV;
             pass = true;
             gr.renderLevel(delta);
         } catch (Throwable e) {

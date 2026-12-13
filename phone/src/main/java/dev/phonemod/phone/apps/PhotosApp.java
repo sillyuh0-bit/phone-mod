@@ -253,7 +253,9 @@ public final class PhotosApp extends BaseApp {
         boolean isVideo = dev.phonemod.phone.media.Video.isVideo(cur);
         if (!isVideo && player != null) { player.close(); player = null; }
         if (!chrome) return;
-        if (isVideo && player != null && player.ready) {
+        if (trimPath != null && !trimPath.equals(cur)) trimPath = null;
+        boolean trimming = trimPath != null;
+        if (isVideo && player != null && player.ready && !trimming) {
             // play / pause in the middle, and the scrubber above the bottom bar
             if (!player.playing()) {
                 g.circle(G.W / 2, G.H / 2, 18, 0x88000000);
@@ -280,12 +282,17 @@ public final class PhotosApp extends BaseApp {
         if (name.length() >= 19) g.center(name.substring(11, 16).replace('-', ':'), G.W / 2f, App.STATUS + 13, 0xAAFFFFFF, 0.5f);
 
         if (sharing) { drawShare(g); return; }
+        if (trimming) { drawTrim(g, cur); return; }
 
         // bottom bar: share, favourite, wallpaper, delete
         int y = G.H - 36;
         g.fill(0, y - 6, G.W, 42, 0xCC000000);
         boolean fav = Settings.get().favorites.contains(name);
         if (!isVideo) icon(g, "share", G.W * 1 / 8, y + 6, 0xFF0A84FF, () -> sharing = true);
+        else if (player != null && player.ready) {
+            g.center("Edit", G.W * 1 / 8f, y + 4, 0xFF0A84FF, 0.75f);
+            hit(G.W / 8 - 16, y - 4, 32, 24, () -> { trimPath = cur; trimA = 0; trimB = 1; player.seek(0); player.play(); });
+        }
         icon(g, fav ? "heart" : "heart_line", G.W * 3 / 8, y + 6, fav ? 0xFFFF375F : 0xFF0A84FF, () -> {
             if (!Settings.get().favorites.remove(name)) Settings.get().favorites.add(name);
             Settings.get().save();
@@ -323,6 +330,80 @@ public final class PhotosApp extends BaseApp {
     }
 
     private long heartPop;
+
+    // ---------- trimming a video ----------
+    private Path trimPath;
+    private float trimA, trimB = 1;
+    private int trimDrag; // 1 = start handle, 2 = end handle
+    private boolean trimSaving;
+    private static final int TRIM_X = 18, TRIM_H = 26;
+
+    private int trimY() { return G.H - 78; }
+
+    private void drawTrim(G g, Path cur) {
+        var pl = player;
+        long ms = pl == null ? 0 : pl.durationMs();
+        // keep playing inside the part being kept
+        if (pl != null && pl.ready && ms > 0 && trimDrag == 0) {
+            float f = pl.position() / (float) ms;
+            if (f >= trimB - 0.002f || f < trimA - 0.01f) { pl.seek(trimA); pl.play(); }
+        }
+        if (pl != null) hit(0, App.STATUS + 22, G.W, trimY() - App.STATUS - 30, pl::toggle);
+        g.fill(0, trimY() - 22, G.W, G.H - trimY() + 22, 0xE6000000);
+        g.center("Trim", G.W / 2f, trimY() - 16, 0xFFFFFFFF, 0.7f);
+        int x0 = TRIM_X, w = G.W - 2 * TRIM_X, y = trimY();
+        // the whole clip, dimmed outside what's kept
+        g.round(x0, y, w, TRIM_H, 5, 0xFF2C2C2E);
+        for (int i = 0; i < 12; i++) g.fill(x0 + 3 + i * (w - 6) / 12, y + 4, 1, TRIM_H - 8, 0x22FFFFFF);
+        int ax = Math.round(x0 + w * trimA), bx = Math.round(x0 + w * trimB);
+        int yellow = 0xFFFFD60A;
+        g.round(ax, y, bx - ax, TRIM_H, 5, yellow);
+        g.round(ax + 6, y + 2, Math.max(0, bx - ax - 12), TRIM_H - 4, 3, 0xFF3A3A3C);
+        g.fill(ax + 2, y + 9, 1, TRIM_H - 18, 0xFF000000);
+        g.fill(bx - 4, y + 9, 1, TRIM_H - 18, 0xFF000000);
+        if (pl != null && ms > 0) {
+            int px = Math.round(x0 + w * (pl.position() / (float) ms));
+            g.round(px - 1, y - 3, 2, TRIM_H + 6, 1, 0xFFFFFFFF);
+        }
+        long keep = Math.round((trimB - trimA) * ms);
+        g.center(fmt(Math.round(trimA * ms)) + "  -  " + fmt(Math.round(trimB * ms)) + "   (" + String.format("%.1f", keep / 1000f) + "s)", G.W / 2f, y + TRIM_H + 6, 0xCCFFFFFF, 0.5f);
+        // cancel / save
+        int by = G.H - 32;
+        g.text("Cancel", 14, by, 0xFFFFFFFF, 0.75f);
+        hit(4, by - 8, 60, 24, () -> trimPath = null);
+        boolean changed = trimA > 0.002f || trimB < 0.998f;
+        String save = trimSaving ? "Saving..." : "Save as New Clip";
+        g.right(save, G.W - 14, by, changed && !trimSaving ? yellow : 0x66FFFFFF, 0.75f);
+        if (changed && !trimSaving) hit(G.W - 110, by - 8, 106, 24, () -> {
+            trimSaving = true;
+            long a = Math.round(trimA * ms), b = Math.round(trimB * ms);
+            dev.phonemod.phone.media.Images.WORKER.submit(() -> {
+                Path made = null;
+                try { made = dev.phonemod.phone.media.Video.trim(cur, a, b); } catch (Exception e) { System.err.println("[phone] trim failed: " + e); }
+                final Path res = made;
+                net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                    trimSaving = false;
+                    trimPath = null;
+                    if (res == null) { Phone.get().notify("Photos", "Couldn't save the clip", null, "photos", null); return; }
+                    List<Path> now = photos();
+                    int i = now.indexOf(res);
+                    if (i >= 0) openIndex = i;
+                    Phone.get().notify("Photos", "Saved the trimmed clip", null, "photos", null);
+                });
+            });
+        });
+    }
+
+    /** test hook: trim the open video to its middle and save */
+    public void testTrim() {
+        if (openIndex < 0) return;
+        Path cur = shownList.get(openIndex);
+        trimPath = cur;
+        trimA = 0.25f;
+        trimB = 0.75f;
+    }
+
+    public boolean trimming() { return trimPath != null; }
     private dev.phonemod.phone.media.Video.Player player;
     private int scrubY = -100;
     private boolean videoNow;
@@ -350,6 +431,14 @@ public final class PhotosApp extends BaseApp {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseClicked(x, y, button);
+        if (trimPath != null && player != null && y > trimY() - 8 && y < trimY() + TRIM_H + 8) {
+            int w = G.W - 2 * TRIM_X;
+            float f = (float) ((x - TRIM_X) / w);
+            trimDrag = Math.abs(f - trimA) <= Math.abs(f - trimB) ? 1 : 2;
+            player.pause();
+            mouseDragged(x, y, 0, 0);
+            return true;
+        }
         pressX = lastX = x; pressY = lastY = y; pressAt = System.currentTimeMillis();
         swiping = false; panning = false;
         if (player != null && chrome && Math.abs(y - scrubY) < 8) {
@@ -365,6 +454,13 @@ public final class PhotosApp extends BaseApp {
     @Override
     public boolean mouseDragged(double x, double y, double dx, double dy) {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseDragged(x, y, dx, dy);
+        if (trimDrag != 0 && player != null) {
+            float f = (float) Math.max(0, Math.min(1, (x - TRIM_X) / (G.W - 2 * TRIM_X)));
+            float gap = Math.min(0.5f, 500f / Math.max(1, player.durationMs()));
+            if (trimDrag == 1) trimA = Math.min(f, trimB - gap); else trimB = Math.max(f, trimA + gap);
+            player.seek(trimDrag == 1 ? trimA : trimB);
+            return true;
+        }
         if (scrubbing) { player.seek((float) ((x - 12) / (G.W - 24))); return true; }
         double mx = x - lastX, my = y - lastY;
         lastX = x; lastY = y;
@@ -391,6 +487,7 @@ public final class PhotosApp extends BaseApp {
     public boolean mouseReleased(double x, double y, int button) {
         if (openIndex < 0 || sharing || confirmDelete || closing) return super.mouseReleased(x, y, button);
         cancelPress();
+        if (trimDrag != 0) { trimDrag = 0; if (player != null) { player.seek(trimA); player.play(); } return true; }
         if (scrubbing) { scrubbing = false; if (scrubResume && player != null) player.play(); return true; }
         if (swiping) {
             swiping = false;

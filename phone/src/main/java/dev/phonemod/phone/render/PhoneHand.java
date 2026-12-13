@@ -132,14 +132,14 @@ public final class PhoneHand {
         Settings set = Settings.get();
         int W = dev.phonemod.phone.ui.G.W, H = dev.phonemod.phone.ui.G.H;
         int CASE = dev.phonemod.phone.ui.PhoneRenderer.CASE, BEZEL = dev.phonemod.phone.ui.PhoneRenderer.BEZEL;
-        // affine map from phone units (screen top-left = 0,0) to the GUI, from three projected corners
-        float exX = (c[1][0] - c[0][0]) / W, exY = (c[1][1] - c[0][1]) / W;
-        float eyX = (c[3][0] - c[0][0]) / H, eyY = (c[3][1] - c[0][1]) / H;
-        float k = (float) Math.sqrt(exX * exX + exY * exY);
+        // upright and flat where the 3D phone is (a skewed copy of its corners looked broken)
+        float cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4f, cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4f;
+        float side = (float) (Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]) + Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1])) / 2f;
+        float k = side / H;
         if (k < 1e-4f) return;
         var pose = gg.pose();
         pose.pushMatrix();
-        pose.mul(new org.joml.Matrix3x2f(exX, exY, eyX, eyY, c[0][0], c[0][1]));
+        pose.mul(new org.joml.Matrix3x2f(k, 0, 0, k, cx - W * k / 2f, cy - H * k / 2f));
         dev.phonemod.phone.ui.G g = new dev.phonemod.phone.ui.G(gg, k);
         int in = CASE + BEZEL;
         int caseColor = set.caseColor | 0xFF000000;

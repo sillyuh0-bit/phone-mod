@@ -35,7 +35,7 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         ModelPart arm = left ? getParentModel().leftArm : getParentModel().rightArm;
         ps.pushPose();
         arm.translateAndRotate(ps);
-        float p = 1f / 16f;
+        float p = 1f / 20f;
         // a big, chunky phone (like the original mod), held in the palm (arm space, pixels; hand at y ~ 10)
         float cx = left ? 1f : -1f;
         boolean lit = h.state() == 2;
@@ -43,7 +43,7 @@ public final class PhoneLayer extends RenderLayer<AvatarRenderState, HumanoidMod
         float x0, x1, y0, y1, z0, z1;
         if (true) {
             // held up: the arm is raised toward the face; stand the phone up in the hand, screen toward them
-            ps.translate(cx * p, 10.5f * p, -2.2f * p);
+            ps.translate(cx * p, 13.125f * p, -2.75f * p);
             ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(UPRIGHT));
             x0 = -hw * p; x1 = hw * p;
             y0 = -hh * p; y1 = hh * p;

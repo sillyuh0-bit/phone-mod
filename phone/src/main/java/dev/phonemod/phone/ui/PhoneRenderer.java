@@ -211,8 +211,9 @@ public final class PhoneRenderer {
             float slide = 1 + 2.2f * u * u * u + 1.2f * u * u;
             float leave = (b.duration / 1000f) - age;
             if (leave < 0.3f) { float q = Math.max(0, leave / 0.3f); slide = q * q * (3 - 2 * q); }
-            int by = Math.round(y - (1 - slide) * 60);
-            drawBanner(g, b, 6, by, G.W - 12);
+            b.animate();
+            int by = Math.round(y - (1 - slide) * 60 + Math.min(b.shownY, b.shownY * 0.25f));
+            drawBanner(g, b, 6 + Math.round(b.shownX), by, G.W - 12);
             y += 40;
         }
     }
@@ -233,7 +234,7 @@ public final class PhoneRenderer {
     public static Phone.Banner bannerAt(double px, double py) {
         int y = 24;
         for (Phone.Banner b : Phone.get().banners()) {
-            if (G.in(px, py, 6, y, G.W - 12, 36)) return b;
+            if (b.flungAt == 0 && G.in(px, py, 6, y, G.W - 12, 36)) return b;
             y += 40;
         }
         return null;

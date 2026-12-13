@@ -30,7 +30,10 @@ public final class FilePicker {
                 for (String p : patterns) filters.put(stack.UTF8(p));
                 filters.flip();
                 String home = System.getProperty("user.home") + java.io.File.separator;
-                chosen = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(title, home, filters, description, false);
+                // tinyfd isn't in every version of the game: found by name, and if it's missing the caller's fallback runs
+                Class<?> fd = Class.forName("org.lwjgl.util.tinyfd.TinyFileDialogs");
+                chosen = (String) fd.getMethod("tinyfd_openFileDialog", CharSequence.class, CharSequence.class,
+                    org.lwjgl.PointerBuffer.class, CharSequence.class, boolean.class).invoke(null, title, home, filters, description, false);
             } catch (Throwable e) {
                 ok = false;
                 System.err.println("[phone] file picker: " + e);

@@ -132,7 +132,7 @@ public final class PhoneMod implements ClientModInitializer {
         if (phone.mode() == Phone.Mode.HELD && mc.gui.screen() == null) {
             App app = phone.current();
             for (int i = 0; i < HELD_KEYS.length; i++) {
-                boolean down = InputConstants.isKeyDown(mc.getWindow(), HELD_KEYS[i]);
+                boolean down = InputConstants.isKeyDown(HELD_KEYS[i]);
                 if (down && !heldDown[i] && app.wantsHeldKeys()) app.heldKey(HELD_KEYS[i]);
                 heldDown[i] = down;
             }

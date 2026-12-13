@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'mc/**']
   workflow_dispatch:
 
 permissions:
@@ -14,14 +14,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Java version for this branch
+        id: j
+        run: |
+          echo "java=$(grep '^java_version=' gradle.properties | cut -d= -f2 || true)" >> "$GITHUB_OUTPUT"
+          echo "gradle=$(grep '^gradle_ci_version=' gradle.properties | cut -d= -f2 || true)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: ${{ steps.j.outputs.java || '21' }}
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
+          gradle-version: ${{ steps.j.outputs.gradle || '9.2.1' }}
 
       - name: Resolve newest Fabric versions for this Minecraft version
         id: v
@@ -33,7 +39,14 @@ jobs:
           SVC=$(curl -s https://maven.maxhenkel.de/repository/public/de/maxhenkel/voicechat/voicechat-api/maven-metadata.xml \
                 | grep -o '<version>[0-9.]*</version>' | sed 's/<[^>]*>//g' | sort -V | tail -1)
           echo "mc=$MC loader=$LOADER api=$API svc=$SVC"
-          echo "args=-Ploader_version=$LOADER -Pfabric_version=$API -Pvoicechat_api_version=$SVC" >> "$GITHUB_OUTPUT"
+          EXTRA=""
+          if grep -q '^loom_latest=true' gradle.properties; then
+            LOOM=$(curl -s https://maven.fabricmc.net/net/fabricmc/fabric-loom/net.fabricmc.fabric-loom.gradle.plugin/maven-metadata.xml \
+                   | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -v -- '-' | sort -V | tail -1)
+            echo "loom=$LOOM"
+            EXTRA="-Ploom_version=$LOOM"
+          fi
+          echo "args=-Ploader_version=$LOADER -Pfabric_version=$API -Pvoicechat_api_version=$SVC $EXTRA" >> "$GITHUB_OUTPUT"
 
       - name: Probe APIs
         if: hashFiles('probe.txt') != ''
@@ -149,10 +162,13 @@ jobs:
           cp /tmp/oldrelay/relay.log /tmp/out/logs/oldrelay.log 2>/dev/null || true
           echo "${{ github.sha }} build=${{ steps.build.outcome }} gametest=${{ steps.gametest.outcome }} worldtest=${{ steps.worldtest.outcome }} sodium=${{ steps.sodiumtest.outcome }}" > /tmp/out/RESULT.txt
           cd /tmp/out
-          git init -q -b ci-output
+          # main -> ci-output, mc/26.1 -> ci-output-26.1
+          B="${GITHUB_REF_NAME}"
+          OUT=ci-output; [ "$B" != main ] && OUT="ci-output-${B#mc/}"
+          git init -q -b "$OUT"
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git add -A && git commit -qm "CI output for ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$OUT"
 
       - name: Fail if the build failed
         if: steps.build.outcome != 'success'

@@ -1,0 +1,9 @@
+list:\.(CommandEncoder|GpuBuffer|GpuBufferSlice|GpuFormat|GpuTexture|GpuTextureView|FilterMode|ItemInHandRenderer|RenderTarget|TextureTarget|GpuDevice|InputConstants|KeyCodes|Keys|OS|Util|PoseStack|RenderSystem|GpuSampler|SamplerCache|AbstractTexture)\.class$
+list:sdl|SDL|keyboard\.Key|platform\.Key
+net.minecraft.util.Util
+com.mojang.blaze3d.platform.InputConstants
+com.mojang.blaze3d.platform.InputConstants$Type
+com.mojang.blaze3d.vertex.PoseStack
+net.minecraft.client.renderer.entity.EntityRenderDispatcher
+priv:net.minecraft.client.renderer.GameRenderer
+net.minecraft.client.KeyMapping

@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.22.0";
+    public static final String VERSION = "1.23.0";
 
     public static final int PROTOCOL = 1;
 
@@ -96,6 +96,28 @@ public final class RelayServer {
     // ---------- moving to another host ----------
 
     /** where phones are sent instead of being served here ("" = nowhere, work normally) */
+    /** the time zone activity is shown in (relay.properties timezone=..., default: this machine's) */
+    public java.time.ZoneId zone() {
+        try {
+            String z = config.getProperty("timezone", "").trim();
+            return z.isEmpty() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(z);
+        } catch (Exception e) {
+            return java.time.ZoneId.systemDefault();
+        }
+    }
+
+    public void setZone(String zone) {
+        config.setProperty("timezone", zone);
+        try {
+            Path cfg = base.resolve("relay.properties");
+            String text = Files.readString(cfg);
+            String line = "timezone=" + zone;
+            text = text.matches("(?s).*(^|\\n)timezone=.*") ? text.replaceAll("(?m)^timezone=.*$", java.util.regex.Matcher.quoteReplacement(line))
+                : text + (text.endsWith("\n") ? "" : "\n") + "# time zone for /phonerelay activity times\n" + line + "\n";
+            Files.writeString(cfg, text);
+        } catch (IOException e) { System.err.println("[relay] couldn't save timezone: " + e); }
+    }
+
     public String redirect() { return config.getProperty("redirect", "").trim(); }
 
     public void setRedirect(String to) {
@@ -177,7 +199,7 @@ public final class RelayServer {
         if (udp != null) udp.stop();
         ServerSocket ss = serverSocket;
         if (ss != null) try { ss.close(); } catch (IOException ignored) {}
-        for (Conn c : online.values()) c.close();
+        for (Conn c : online.values()) { if (c.uuid != null) store.sessionEnd(c.uuid); c.close(); }
         store.close();
         if (gram != null) gram.save();
         backup.sync();

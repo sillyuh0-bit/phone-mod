@@ -130,7 +130,7 @@ jobs:
         continue-on-error: true
         run: |
           J=$(ls $GITHUB_WORKSPACE/relay/build/libs/phone-relay-*.jar | head -1)
-          (cd /tmp/relay && for c in "online" "users" "users 2" "search no" "whois Notch" "whois nobody"; do echo "---- $c"; java -jar $J cmd $c; done) >> /tmp/relay/admin.txt 2>&1 || true
+          (cd /tmp/relay && for c in "online" "users" "users 2" "search no" "whois Notch" "whois nobody" "timezone America/New_York" "sessions Notch" "activity" "top" "new"; do echo "---- $c"; java -jar $J cmd $c; done) >> /tmp/relay/admin.txt 2>&1 || true
           mkdir -p /tmp/inst && cp relay/build/libs/phone-relay-*.jar /tmp/inst/phone-relay.jar && cp relay/oracle/install-relay.sh /tmp/inst/
           mkdir -p /tmp/mig/relay-data && cp /tmp/relay/relay-data/data.json /tmp/relay/relay-data/roles.json /tmp/mig/relay-data/ 2>/dev/null || true
           (cd /tmp/mig && zip -qr /tmp/inst/relay-data.zip relay-data) || true

@@ -32,6 +32,12 @@ public final class Store {
         public Map<String, Set<String>> claims = new HashMap<>();
         /** uuid -> when they were last connected (ms) */
         public Map<String, Long> lastSeen = new HashMap<>();
+        /** uuid -> first time they connected, how many times, total time connected (ms) */
+        public Map<String, Long> firstSeen = new HashMap<>();
+        public Map<String, Integer> joins = new HashMap<>();
+        public Map<String, Long> totalMs = new HashMap<>();
+        /** uuid -> recent sessions {start, end}, newest last (end 0 = still on) */
+        public Map<String, List<long[]>> sessions = new HashMap<>();
     }
 
     public static final class Queued {
@@ -66,6 +72,13 @@ public final class Store {
         if (data.avatars == null) data.avatars = new HashMap<>();
         if (data.claims == null) data.claims = new HashMap<>();
         if (data.lastSeen == null) data.lastSeen = new HashMap<>();
+        if (data.firstSeen == null) data.firstSeen = new HashMap<>();
+        if (data.joins == null) data.joins = new HashMap<>();
+        if (data.totalMs == null) data.totalMs = new HashMap<>();
+        if (data.sessions == null) data.sessions = new HashMap<>();
+        // sessions left open by a crash or power cut: end them at the last time they were seen
+        for (var e : data.sessions.entrySet()) for (long[] s : e.getValue())
+            if (s[1] == 0) s[1] = Math.max(s[0], data.lastSeen.getOrDefault(e.getKey(), s[0]));
         int links = 0;
         for (Set<String> c : data.contacts.values()) links += c.size();
         System.out.println("[relay] loaded " + data.names.size() + " players and " + links / 2 + " contact pairs from " + file.toAbsolutePath());
@@ -124,6 +137,65 @@ public final class Store {
     }
 
     public synchronized void lastSeen(String uuid) { data.lastSeen.put(uuid, System.currentTimeMillis()); touch(); }
+
+    // ---------- activity ----------
+
+    private static final int KEEP_SESSIONS = 200;
+
+    /** a phone connected (a reconnect while already on doesn't start a new session) */
+    public synchronized void sessionStart(String uuid) {
+        long now = System.currentTimeMillis();
+        data.firstSeen.putIfAbsent(uuid, now);
+        List<long[]> list = data.sessions.computeIfAbsent(uuid, k -> new ArrayList<>());
+        if (!list.isEmpty() && list.get(list.size() - 1)[1] == 0) return;
+        // back within a minute (a dropped connection): carry on the same session
+        if (!list.isEmpty() && now - list.get(list.size() - 1)[1] < 60_000) {
+            long[] last = list.get(list.size() - 1);
+            data.totalMs.merge(uuid, -(last[1] - last[0]), Long::sum);
+            last[1] = 0;
+            touch();
+            return;
+        }
+        data.joins.merge(uuid, 1, Integer::sum);
+        list.add(new long[]{now, 0});
+        while (list.size() > KEEP_SESSIONS) list.remove(0);
+        touch();
+    }
+
+    public synchronized void sessionEnd(String uuid) {
+        List<long[]> list = data.sessions.get(uuid);
+        if (list == null || list.isEmpty()) return;
+        long[] last = list.get(list.size() - 1);
+        if (last[1] != 0) return;
+        last[1] = Math.max(last[0], System.currentTimeMillis());
+        data.totalMs.merge(uuid, last[1] - last[0], Long::sum);
+        touch();
+    }
+
+    public synchronized long firstSeenAt(String uuid) { return data.firstSeen.getOrDefault(uuid, 0L); }
+
+    public synchronized int joinCount(String uuid) { return data.joins.getOrDefault(uuid, 0); }
+
+    /** total time on, counting a session still going */
+    public synchronized long totalTime(String uuid) {
+        long t = data.totalMs.getOrDefault(uuid, 0L);
+        List<long[]> list = data.sessions.get(uuid);
+        if (list != null && !list.isEmpty() && list.get(list.size() - 1)[1] == 0) t += System.currentTimeMillis() - list.get(list.size() - 1)[0];
+        return t;
+    }
+
+    /** copies of someone's sessions, newest last */
+    public synchronized List<long[]> sessionsOf(String uuid) {
+        List<long[]> out = new ArrayList<>();
+        for (long[] s : data.sessions.getOrDefault(uuid, List.of())) out.add(s.clone());
+        return out;
+    }
+
+    public synchronized Map<String, List<long[]>> allSessions() {
+        Map<String, List<long[]>> out = new HashMap<>();
+        data.sessions.forEach((u, l) -> { List<long[]> c = new ArrayList<>(); for (long[] s : l) c.add(s.clone()); out.put(u, c); });
+        return out;
+    }
 
     /** when they were last on (0 = before this was recorded) */
     public synchronized long lastSeenAt(String uuid) { return data.lastSeen.getOrDefault(uuid, 0L); }

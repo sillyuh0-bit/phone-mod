@@ -144,6 +144,7 @@ final class Conn {
 
             this.relay.broadcastPresence(this.uuid);
             this.relay.store.lastSeen(this.uuid);
+            this.relay.store.sessionEnd(this.uuid);
             System.out.println("[relay] " + this.name + " disconnected");
          }
       }
@@ -199,6 +200,7 @@ final class Conn {
 
                this.status = hello.str("status");
                this.relay.store.seen(this.uuid, this.name);
+               this.relay.store.sessionStart(this.uuid);
                Conn old = this.relay.online.put(this.uuid, this);
                if (old != null) {
                   RelayServer.closeQuietly(old.socket);

@@ -25,6 +25,7 @@ public final class Admin {
             return;
         }
         if (args.length >= 1 && args[0].equalsIgnoreCase("online")) { online(relay, out); return; }
+        if (args.length >= 1 && Activity.handles(args[0])) { Activity.run(relay, args, out); return; }
         if (args.length >= 1 && (args[0].equalsIgnoreCase("users") || args[0].equalsIgnoreCase("search"))) {
             boolean pageOnly = args.length == 2 && args[1].matches("\\d+");
             users(relay, args.length > 1 && !pageOnly ? args[1] : "", pageOnly ? parseInt(args[1]) : args.length > 2 ? parseInt(args[2]) : 1, out);
@@ -97,6 +98,7 @@ public final class Admin {
         if (relay.gram != null) { int[] g = relay.gram.stats(uuid); out.accept("  Instacraft: " + g[0] + " posts, " + g[1] + " followers, " + g[2] + " following"); }
         java.util.List<String> roles = relay.roles == null ? java.util.List.of() : relay.roles.list().getOrDefault(uuid, java.util.List.of());
         if (!roles.isEmpty()) out.accept("  roles: " + String.join(", ", roles));
+        Activity.summary(relay, uuid, out);
     }
 
     private static void run2(RelayServer relay, String[] args, Consumer<String> out) {
@@ -152,7 +154,12 @@ public final class Admin {
             out.accept("/phonerelay roles  - everyone's roles");
             out.accept("/phonerelay online  - who's connected right now");
             out.accept("/phonerelay users [search] [page]  - everyone who's used the relay");
-            out.accept("/phonerelay whois <player>  - one person: last seen, contacts, posts, roles");
+            out.accept("/phonerelay whois <player>  - one person: last seen, contacts, posts, roles, activity");
+            out.accept("/phonerelay sessions <player> [count]  - when they were on, and for how long");
+            out.accept("/phonerelay activity [hours]  - everyone who was on lately, and the busiest times");
+            out.accept("/phonerelay top [count]  - who's on the most");
+            out.accept("/phonerelay new [days]  - players who joined for the first time");
+            out.accept("/phonerelay timezone <zone>  - e.g. America/New_York, for the times shown");
             out.accept("/phonerelay moveto <host:port>  - send every phone to a new relay (moving hosts)");
             out.accept("/phonerelay deletepost <post id>  - remove one Gram post");
             out.accept("/phonerelay clearposts <player>  - remove all of a player's Gram posts");

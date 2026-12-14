@@ -152,6 +152,7 @@ public final class Admin {
             out.accept("/phonerelay role add <player> <role>  - a tag next to their name on every phone");
             out.accept("/phonerelay discord <invite link>  - what the Discord app opens");
             out.accept("/phonerelay roles  - everyone's roles");
+            out.accept("/phonerelay total  - how many players have the phone mod (ever, now, lately)");
             out.accept("/phonerelay online  - who's connected right now");
             out.accept("/phonerelay users [search] [page]  - everyone who's used the relay");
             out.accept("/phonerelay whois <player>  - one person: last seen, contacts, posts, roles, activity");

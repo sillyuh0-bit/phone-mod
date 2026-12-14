@@ -19,7 +19,7 @@ final class Activity {
     private Activity() {}
 
     static boolean handles(String cmd) {
-        return switch (cmd.toLowerCase(Locale.ROOT)) { case "sessions", "activity", "top", "new", "timezone" -> true; default -> false; };
+        return switch (cmd.toLowerCase(Locale.ROOT)) { case "sessions", "activity", "top", "new", "timezone", "total", "count", "players" -> true; default -> false; };
     }
 
     static void run(RelayServer relay, String[] a, Consumer<String> out) {
@@ -32,6 +32,7 @@ final class Activity {
             }
             case "activity" -> activity(relay, a.length > 1 ? num(a[1], 24) : 24, out);
             case "top" -> top(relay, a.length > 1 ? num(a[1], 10) : 10, out);
+            case "total", "count", "players" -> total(relay, out);
             case "new" -> newcomers(relay, a.length > 1 ? num(a[1], 7) : 7, out);
             case "timezone" -> {
                 if (a.length < 2) { out.accept("Times are shown in " + relay.zone() + ". Change: /phonerelay timezone America/New_York"); return; }
@@ -186,5 +187,27 @@ final class Activity {
         list.sort(Comparator.comparingLong(u -> -r.store.firstSeenAt(u)));
         out.accept(list.size() + " new player" + (list.size() == 1 ? "" : "s") + " in the last " + days + " day" + (days == 1 ? "" : "s") + ":");
         for (String u : list) out.accept("  " + name(r, u) + "  first joined " + when(r, r.store.firstSeenAt(u)));
+    }
+
+    /** how many people have the phone: ever, right now, and lately */
+    private static void total(RelayServer r, Consumer<String> out) {
+        long now = System.currentTimeMillis();
+        Set<String> all = r.store.allNames().keySet();
+        int day = 0, week = 0, month = 0, newWeek = 0;
+        for (String u : all) {
+            long last = r.online.containsKey(u) ? now : r.store.lastSeenAt(u);
+            if (last >= now - 86_400_000L) day++;
+            if (last >= now - 7 * 86_400_000L) week++;
+            if (last >= now - 30 * 86_400_000L) month++;
+            if (r.store.firstSeenAt(u) >= now - 7 * 86_400_000L) newWeek++;
+        }
+        long online = r.online.values().stream().filter(c -> c.uuid != null).count();
+        out.accept("Players with the phone mod: " + all.size());
+        out.accept("  online now: " + online);
+        out.accept("  on in the last 24 hours: " + day);
+        out.accept("  on in the last 7 days: " + week);
+        out.accept("  on in the last 30 days: " + month);
+        out.accept("  new this week: " + newWeek);
+        out.accept("(\"lately\" counts are only complete from PhoneRelay 1.22 on, when last-seen times started being kept)");
     }
 }

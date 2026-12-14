@@ -174,7 +174,7 @@ final class Activity {
         out.accept("Most time on the phone:");
         for (int i = 0; i < Math.min(n, all.size()); i++) {
             String u = all.get(i);
-            out.accept(String.format("  %d. %s  %s  (%d joins)%s", i + 1, name(r, u), dur(r.store.totalTime(u)), r.store.joinCount(u),
+            out.accept(String.format("  %d. %s  %s  (%d join%s)%s", i + 1, name(r, u), dur(r.store.totalTime(u)), r.store.joinCount(u), r.store.joinCount(u) == 1 ? "" : "s",
                 r.online.containsKey(u) ? "  [on now]" : ""));
         }
     }

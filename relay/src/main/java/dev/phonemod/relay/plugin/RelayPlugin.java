@@ -39,6 +39,21 @@ public final class RelayPlugin extends JavaPlugin {
         return true;
     }
 
+    /** tab completion: commands, then player names / sub-commands */
+    @Override
+    public java.util.List<String> onTabComplete(org.bukkit.command.CommandSender sender, org.bukkit.command.Command command, String alias, String[] args) {
+        java.util.List<String> opts = new java.util.ArrayList<>();
+        if (args.length == 1) opts.addAll(dev.phonemod.relay.Help.names());
+        else if (args.length == 2 && args[0].equalsIgnoreCase("role")) opts.addAll(java.util.List.of("add", "remove", "clear"));
+        else if (args.length == 2 && args[0].equalsIgnoreCase("help")) opts.addAll(java.util.List.of("players", "activity", "roles", "discord", "instacraft", "relay"));
+        else if (relay != null && ((args.length == 2 && java.util.List.of("whois", "sessions", "clearposts", "gramban", "search").contains(args[0].toLowerCase()))
+            || (args.length == 3 && args[0].equalsIgnoreCase("role")))) opts.addAll(relay.store.allNames().values());
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase();
+        opts.removeIf(o -> !o.toLowerCase().startsWith(last));
+        java.util.Collections.sort(opts);
+        return opts.size() > 50 ? opts.subList(0, 50) : opts;
+    }
+
     @Override
     public void onDisable() {
         if (relay != null) relay.stop();

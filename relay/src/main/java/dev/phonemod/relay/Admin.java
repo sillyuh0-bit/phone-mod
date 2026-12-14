@@ -9,7 +9,11 @@ import java.util.function.Consumer;
 public final class Admin {
     private Admin() {}
 
+    /** where commands come from changes how they're shown: "/phonerelay" in game, "phonerelay" on Oracle */
+    public static boolean console;
+
     public static void run(RelayServer relay, String[] args, Consumer<String> out) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help") || args[0].equals("?")) { Help.run(args.length == 0 ? new String[]{"help"} : args, console, out); return; }
         if (relay == null) { out.accept("The phone relay isn't running."); return; }
         if (args.length >= 1 && args[0].equalsIgnoreCase("moveto")) {
             if (args.length < 2) {
@@ -148,23 +152,8 @@ public final class Admin {
             }
             return;
         }
-        if (args.length < 2) {
-            out.accept("/phonerelay role add <player> <role>  - a tag next to their name on every phone");
-            out.accept("/phonerelay discord <invite link>  - what the Discord app opens");
-            out.accept("/phonerelay roles  - everyone's roles");
-            out.accept("/phonerelay total  - how many players have the phone mod (ever, now, lately)");
-            out.accept("/phonerelay online  - who's connected right now");
-            out.accept("/phonerelay users [search] [page]  - everyone who's used the relay");
-            out.accept("/phonerelay whois <player>  - one person: last seen, contacts, posts, roles, activity");
-            out.accept("/phonerelay sessions <player> [count]  - when they were on, and for how long");
-            out.accept("/phonerelay activity [hours]  - everyone who was on lately, and the busiest times");
-            out.accept("/phonerelay top [count]  - who's on the most");
-            out.accept("/phonerelay new [days]  - players who joined for the first time");
-            out.accept("/phonerelay timezone <zone>  - e.g. America/New_York, for the times shown");
-            out.accept("/phonerelay moveto <host:port>  - send every phone to a new relay (moving hosts)");
-            out.accept("/phonerelay deletepost <post id>  - remove one Gram post");
-            out.accept("/phonerelay clearposts <player>  - remove all of a player's Gram posts");
-            out.accept("/phonerelay gramban <player>  - stop / allow a player posting on Gram");
+        if (args.length < 2 && !(args.length == 1 && args[0].equalsIgnoreCase("users"))) {
+            Help.run(new String[]{"help"}, console, out);
             return;
         }
         switch (args[0].toLowerCase()) {
@@ -175,8 +164,9 @@ public final class Admin {
                 if (args[0].equalsIgnoreCase("clearposts")) out.accept("Removed " + relay.gram.clear(uuid) + " posts by " + args[1] + ".");
                 else out.accept(args[1] + (relay.gram.toggleBan(uuid) ? " can no longer post on Gram." : " can post on Gram again."));
             }
-            default -> out.accept("Unknown: " + args[0]);
+            default -> out.accept("Unknown command: " + args[0] + ". See " + (console ? "phonerelay" : "/phonerelay") + " help");
         }
         return;
         }
 }
+

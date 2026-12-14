@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class RelayServer {
     /** sent to phones so they can tell an out-of-date relay */
-    public static final String VERSION = "1.24.0";
+    public static final String VERSION = "1.25.0";
 
     public static final int PROTOCOL = 1;
 
@@ -71,6 +71,7 @@ public final class RelayServer {
             System.exit(AdminSocket.client(Path.of("."), java.util.Arrays.copyOfRange(args, 1, args.length)));
             return;
         }
+        Admin.console = true;
         RelayServer r = new RelayServer(Path.of("."));
         AdminSocket.start(r, Path.of("."));
         // commands typed into the console work too

@@ -1,0 +1,63 @@
+== Java
+== Files in /opt/phonerelay
+   bringing in relay-data.zip
+   done
+== Firewall (port 25620 TCP+UDP on this machine)
+== Service
+Created symlink '/etc/systemd/system/multi-user.target.wants/phonerelay.service' → '/etc/systemd/system/phonerelay.service'.
+
+Relay is running.
+   Dec 14 01:06:48 ip-10-0-142-160 systemd[1]: Started phonerelay.service - NoxPhone relay.
+   Dec 14 01:06:49 ip-10-0-142-160 java[4072]: [relay] loaded 4 players and 3 contact pairs from /opt/phonerelay/./relay-data/data.json
+   Dec 14 01:06:49 ip-10-0-142-160 java[4072]: [relay] call audio/video on UDP port 25620
+   Dec 14 01:06:49 ip-10-0-142-160 java[4072]: [relay] listening on port 25620 (online-mode=true)
+
+Phones connect to:   3.42.157.169:25620
+Still to do in Oracle Cloud: open port 25620 for TCP and UDP in the VCN Security List (see the guide).
+Commands:            phonerelay help
+Logs:                journalctl -u phonerelay -f
+---- help
+=== NoxPhone relay commands ===  (details: phonerelay help <topic or command>)
+-- Players (phonerelay help players)
+  phonerelay total  - how many players have the phone mod: ever, online now, lately, new this week
+  phonerelay online  - who's connected right now, and their status
+  phonerelay users [page]  - everyone who's ever used the phone, online first
+  phonerelay search <part of a name>  - find players by part of their name
+  phonerelay whois <player>  - one player: last seen, contacts, posts, followers, roles, activity
+-- Activity (phonerelay help activity)
+  phonerelay activity [hours]  - who was on lately (default 24h), and the busiest hours
+  phonerelay sessions <player> [count]  - when a player was on, and for how long
+  phonerelay top [count]  - who spends the most time on the phone
+  phonerelay new [days]  - players who joined for the first time (default 7 days)
+  phonerelay timezone <zone>  - the time zone times are shown in
+-- Roles (phonerelay help roles)
+  phonerelay role add <player> <role> [#hex]  - give a tag shown next to their name on every phone (up to 4)
+  phonerelay role remove <player> <role>  - take a role away
+  phonerelay role clear <player>  - take all of a player's roles away
+  phonerelay roles  - list everyone's roles
+-- Discord app (phonerelay help discord)
+  phonerelay discord <invite link>  - the server the Discord app opens ('off' to remove)
+  phonerelay discord  - show the current link
+-- Instacraft moderation (phonerelay help instacraft)
+  phonerelay deletepost <post id>  - remove one post
+  phonerelay clearposts <player>  - remove all of a player's posts
+  phonerelay gramban <player>  - stop a player posting and commenting (run again to allow)
+-- Relay (phonerelay help relay)
+  phonerelay moveto <host:port>  - send every phone to a new relay, e.g. after moving to Oracle ('off' to undo)
+  phonerelay help [topic or command]  - this list, or the details of one part
+---- roles (migrated)
+Notch: Content Creator
+jeb_: Mod Creator, Admin
+---- discord
+Discord app now opens https://discord.gg/test123
+Discord link: https://discord.gg/test123
+---- listening
+udp   UNCONN 0      0                         *:25620            *:*    users:(("java",pid=4072,fd=12))                        
+tcp   LISTEN 0      8        [::ffff:127.0.0.1]:25621            *:*    users:(("java",pid=4072,fd=10))                        
+tcp   LISTEN 0      50                        *:25620            *:*    users:(("java",pid=4072,fd=13))                        
+---- reinstall (update)
+Still to do in Oracle Cloud: open port 25620 for TCP and UDP in the VCN Security List (see the guide).
+Commands:            phonerelay help
+Logs:                journalctl -u phonerelay -f
+Notch: Content Creator
+jeb_: Mod Creator, Admin

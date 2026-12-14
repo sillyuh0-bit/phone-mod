@@ -1,0 +1,70 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :phone
+Fabric Loom: 1.14.10
+
+Cannot remap modifiers because it does not exists in any of the targets [] or their parents.
+
+> Configure project :railrunners
+Fabric Loom: 1.14.10
+
+> Task :phone:compileJava
+> Task :phone:processResources
+> Task :phone:classes
+> Task :phone:jar
+
+> Task :phone:processIncludeJars
+(1.0.1.4) is not valid semver for dependency com.googlecode.soundlibs:jlayer:1.0.1.4
+
+> Task :phone:compileTestJava NO-SOURCE
+> Task :phone:processTestResources NO-SOURCE
+> Task :phone:testClasses UP-TO-DATE
+> Task :phone:test NO-SOURCE
+> Task :phone:validateAccessWidener NO-SOURCE
+> Task :phone:check UP-TO-DATE
+> Task :railrunners:compileJava
+> Task :railrunners:processResources
+> Task :railrunners:classes
+> Task :railrunners:jar
+> Task :railrunners:processIncludeJars
+> Task :railrunners:compileTestJava NO-SOURCE
+> Task :railrunners:processTestResources NO-SOURCE
+> Task :railrunners:testClasses UP-TO-DATE
+> Task :railrunners:test NO-SOURCE
+> Task :railrunners:validateAccessWidener NO-SOURCE
+> Task :railrunners:check UP-TO-DATE
+
+> Task :relay:compileJava
+Note: /home/runner/work/phone-mod/phone-mod/relay/src/main/java/dev/phonemod/relay/Games.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :relay:processResources
+> Task :relay:classes
+> Task :relay:jar
+> Task :relay:assemble
+> Task :relay:compileTestJava NO-SOURCE
+> Task :relay:processTestResources NO-SOURCE
+> Task :relay:testClasses UP-TO-DATE
+> Task :relay:test NO-SOURCE
+> Task :relay:check UP-TO-DATE
+> Task :relay:build
+> Task :phone:remapJar
+> Task :phone:remapSourcesJar SKIPPED
+> Task :phone:assemble
+> Task :phone:build
+> Task :railrunners:remapJar
+> Task :railrunners:remapSourcesJar SKIPPED
+> Task :railrunners:assemble
+> Task :railrunners:build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1797209932510.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/phone-mod/phone-mod/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 27s
+13 actionable tasks: 13 executed

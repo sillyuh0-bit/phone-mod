@@ -1,0 +1,140 @@
+?: Content Creator
+?: Mod Creator, Admin
+Discord link: https://discord.gg/minecraft
+---- online
+2 phones online:
+ - jeb_  (Playing on mc.hypixel.net)
+ - Notch  (Playing on mc.hypixel.net)  [udp]
+---- users
+4 people have used the relay:
+ - jeb_  online now
+ - Notch  online now
+ - Player835  last seen just now
+ - Player0  last seen 6m ago
+---- users 2
+4 people have used the relay:
+ - jeb_  online now
+ - Notch  online now
+ - Player835  last seen just now
+ - Player0  last seen 6m ago
+---- search no
+1 match "no":
+ - Notch  online now
+---- whois Notch
+Notch  (069a79f4-44e9-4726-a5be-fca90e38aaf5)
+  online now, status: Playing on mc.hypixel.net
+  contacts: 2
+  Instacraft: 0 posts, 0 followers, 1 following
+  roles: Content Creator
+  first joined: Dec 14, 2026  (today)
+  joined 1 time, 7m in all, about 7m each time
+  recent:
+    Mon Dec 14, 12:59 AM  -> on now (7m)
+---- whois nobody
+Nobody called nobody has used the relay. Try /phonerelay search nobody
+---- timezone America/New_York
+Times are now shown in America/New_York (it's 8:06 PM there).
+---- sessions Notch
+Notch's last 1 session (America/New_York):
+  Sun Dec 13, 7:59 PM  -> on now (7m)
+---- activity
+4 players on in the last 24h (America/New_York):
+  jeb_: Sun Dec 13, 7:59 PM  -> on now (7m)
+  Notch: Sun Dec 13, 7:59 PM  -> on now (7m)
+  Player0: Sun Dec 13, 7:59 PM - 8:00 PM  (under a minute)
+  Player835: Sun Dec 13, 8:00 PM - 8:06 PM  (5m)
+Busiest hours (last 7 days, total phone time):
+   7 PM # 1m
+   8 PM #################### 20m
+---- top
+Most time on the phone:
+  1. jeb_  7m  (1 join)  [on now]
+  2. Notch  7m  (1 join)  [on now]
+  3. Player835  5m  (1 join)
+  4. Player0  under a minute  (1 join)
+---- new
+4 new players in the last 7 days:
+  Player835  first joined Sun Dec 13, 8:00 PM
+  Player0  first joined Sun Dec 13, 7:59 PM
+  Notch  first joined Sun Dec 13, 7:59 PM
+  jeb_  first joined Sun Dec 13, 7:59 PM
+---- total
+Players with the phone mod: 4
+  online now: 2
+  on in the last 24 hours: 4
+  on in the last 7 days: 4
+  on in the last 30 days: 4
+  new this week: 4
+("lately" counts are only complete from PhoneRelay 1.22 on, when last-seen times started being kept)
+---- help
+=== NoxPhone relay commands ===  (details: phonerelay help <topic or command>)
+-- Players (phonerelay help players)
+  phonerelay total  - how many players have the phone mod: ever, online now, lately, new this week
+  phonerelay online  - who's connected right now, and their status
+  phonerelay users [page]  - everyone who's ever used the phone, online first
+  phonerelay search <part of a name>  - find players by part of their name
+  phonerelay whois <player>  - one player: last seen, contacts, posts, followers, roles, activity
+-- Activity (phonerelay help activity)
+  phonerelay activity [hours]  - who was on lately (default 24h), and the busiest hours
+  phonerelay sessions <player> [count]  - when a player was on, and for how long
+  phonerelay top [count]  - who spends the most time on the phone
+  phonerelay new [days]  - players who joined for the first time (default 7 days)
+  phonerelay timezone <zone>  - the time zone times are shown in
+-- Roles (phonerelay help roles)
+  phonerelay role add <player> <role> [#hex]  - give a tag shown next to their name on every phone (up to 4)
+  phonerelay role remove <player> <role>  - take a role away
+  phonerelay role clear <player>  - take all of a player's roles away
+  phonerelay roles  - list everyone's roles
+-- Discord app (phonerelay help discord)
+  phonerelay discord <invite link>  - the server the Discord app opens ('off' to remove)
+  phonerelay discord  - show the current link
+-- Instacraft moderation (phonerelay help instacraft)
+  phonerelay deletepost <post id>  - remove one post
+  phonerelay clearposts <player>  - remove all of a player's posts
+  phonerelay gramban <player>  - stop a player posting and commenting (run again to allow)
+-- Relay (phonerelay help relay)
+  phonerelay moveto <host:port>  - send every phone to a new relay, e.g. after moving to Oracle ('off' to undo)
+  phonerelay help [topic or command]  - this list, or the details of one part
+---- help roles
+=== Roles ===
+phonerelay role add <player> <role> [#hex]
+   give a tag shown next to their name on every phone (up to 4)   e.g. phonerelay role add Steve Content Creator
+phonerelay role remove <player> <role>
+   take a role away   e.g. phonerelay role remove Steve Content Creator
+phonerelay role clear <player>
+   take all of a player's roles away   e.g. phonerelay role clear Steve
+phonerelay roles
+   list everyone's roles   e.g. phonerelay roles
+---- help whois
+phonerelay whois <player>
+   one player: last seen, contacts, posts, followers, roles, activity
+   e.g. phonerelay whois Steve
+---- bogus
+=== NoxPhone relay commands ===  (details: phonerelay help <topic or command>)
+-- Players (phonerelay help players)
+  phonerelay total  - how many players have the phone mod: ever, online now, lately, new this week
+  phonerelay online  - who's connected right now, and their status
+  phonerelay users [page]  - everyone who's ever used the phone, online first
+  phonerelay search <part of a name>  - find players by part of their name
+  phonerelay whois <player>  - one player: last seen, contacts, posts, followers, roles, activity
+-- Activity (phonerelay help activity)
+  phonerelay activity [hours]  - who was on lately (default 24h), and the busiest hours
+  phonerelay sessions <player> [count]  - when a player was on, and for how long
+  phonerelay top [count]  - who spends the most time on the phone
+  phonerelay new [days]  - players who joined for the first time (default 7 days)
+  phonerelay timezone <zone>  - the time zone times are shown in
+-- Roles (phonerelay help roles)
+  phonerelay role add <player> <role> [#hex]  - give a tag shown next to their name on every phone (up to 4)
+  phonerelay role remove <player> <role>  - take a role away
+  phonerelay role clear <player>  - take all of a player's roles away
+  phonerelay roles  - list everyone's roles
+-- Discord app (phonerelay help discord)
+  phonerelay discord <invite link>  - the server the Discord app opens ('off' to remove)
+  phonerelay discord  - show the current link
+-- Instacraft moderation (phonerelay help instacraft)
+  phonerelay deletepost <post id>  - remove one post
+  phonerelay clearposts <player>  - remove all of a player's posts
+  phonerelay gramban <player>  - stop a player posting and commenting (run again to allow)
+-- Relay (phonerelay help relay)
+  phonerelay moveto <host:port>  - send every phone to a new relay, e.g. after moving to Oracle ('off' to undo)
+  phonerelay help [topic or command]  - this list, or the details of one part

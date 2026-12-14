@@ -1,0 +1,3 @@
+[relay] loaded 0 players and 0 contact pairs from /tmp/oldrelay/./relay-data/data.json
+[relay] call audio/video on UDP port 25610
+[relay] listening on port 25610 (online-mode=false)
